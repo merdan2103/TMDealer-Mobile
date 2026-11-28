@@ -447,7 +447,7 @@ private fun AccountPage(
 
     fun applySnapshot(response: JsonObject) {
         accountData = response
-        application = response.getAsJsonObject("application")
+        if (response.has("application")) application = response.getAsJsonObject("application")
         val profile = response.getAsJsonObject("user")
         if (profile != null) {
             val updated = profile.toUserDto()
