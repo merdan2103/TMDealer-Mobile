@@ -55,6 +55,24 @@ data class VerifyEmailRequest(val email: String, val code: String)
 data class ResendCodeRequest(val email: String)
 data class ScanRequest(val code: String)
 
+data class AccountActionRequest(
+    val action: String,
+    val full_name: String? = null,
+    val phone: String? = null,
+    val current_password: String? = null,
+    val new_password: String? = null,
+    val confirm_password: String? = null,
+    val new_email: String? = null,
+    val email_code: String? = null,
+    val company_name: String? = null,
+    val registration_number: String? = null,
+    val tax_number: String? = null,
+    val country: String? = null,
+    val address: String? = null,
+    val contact_person: String? = null,
+    val email: String? = null
+)
+
 interface TmDealerApi {
     @POST("api/v1/auth/login")
     suspend fun login(@Body request: LoginRequest): LoginResponse
@@ -85,6 +103,12 @@ interface TmDealerApi {
 
     @GET("api/v1/statistics")
     suspend fun statistics(): JsonObject
+
+    @GET("api/v1/account")
+    suspend fun account(): JsonObject
+
+    @POST("api/v1/account")
+    suspend fun accountAction(@Body request: AccountActionRequest): JsonObject
 
     @POST("api/v1/sell")
     suspend fun sell(@Body request: ScanRequest): JsonObject
