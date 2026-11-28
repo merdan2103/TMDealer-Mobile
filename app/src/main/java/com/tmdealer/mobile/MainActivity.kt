@@ -99,6 +99,50 @@ private val appTranslations = mapOf(
     "Scan Another Product" to listOf("Scan Another Product", "Сканировать другой товар", "Başga önümi skanirle"),
     "Your activity" to listOf("Your activity", "Ваша активность", "Siziň işjeňligiňiz"),
     "No scan history yet." to listOf("No scan history yet.", "История сканирований пока пуста.", "Skan taryhy entek ýok."),
+    "Welcome back" to listOf("Welcome back", "С возвращением", "Täzeden hoş geldiňiz"),
+    "Sign in to your TMDealer account" to listOf("Sign in to your TMDealer account", "Войдите в аккаунт TMDealer", "TMDealer hasabyňyza giriň"),
+    "Create account" to listOf("Create account", "Создать аккаунт", "Hasap döretmek"),
+    "Register your TMDealer account" to listOf("Register your TMDealer account", "Зарегистрируйте аккаунт TMDealer", "TMDealer hasabyňyzy bellige alyň"),
+    "Verify your email" to listOf("Verify your email", "Подтвердите email", "Email-iňizi tassyklaň"),
+    "Enter the six-digit code sent to $email" to listOf("Enter the six-digit code sent to $email", "Введите шестизначный код, отправленный на $email", "$email salgysyna iberilen alty belgili kody giriziň"),
+    "QR verification" to listOf("QR verification", "Проверка QR-кода", "QR barlagy"),
+    "Product details" to listOf("Product details", "Информация о товаре", "Önüm maglumatlary"),
+    "Manufacturer link" to listOf("Manufacturer link", "Связь с производителем", "Öndüriji bilen baglanyşyk"),
+    "QR Verification" to listOf("QR Verification", "Проверка QR-кода", "QR barlagy"),
+    "Scan a product code and access its verified information." to listOf("Scan a product code and access its verified information.", "Сканируйте код товара и получите проверенную информацию.", "Önüm koduny skanirläp, tassyklanan maglumatlary alyň."),
+    "Product Transparency" to listOf("Product Transparency", "Прозрачность информации о товаре", "Önüm maglumatlarynyň aýdyňlygy"),
+    "Review product details, origin and manufacturer information before purchase." to listOf("Review product details, origin and manufacturer information before purchase.", "Проверяйте описание, происхождение и производителя перед покупкой.", "Satyn almazdan ozal önümiň beýanyny, gelip çykyşyny we öndürijisini barlaň."),
+    "For Manufacturers" to listOf("For Manufacturers", "Для производителей", "Öndürijiler üçin"),
+    "Connect your products with customers through unique product identification." to listOf("Connect your products with customers through unique product identification.", "Связывайте товары с покупателями с помощью уникальной идентификации.", "Özboluşly önüm belgileri arkaly önümleri müşderiler bilen birleşdiriň."),
+    "Confidence starts with verification" to listOf("Confidence starts with verification", "Уверенность начинается с проверки", "Ynam barlagdan başlanýar"),
+    "Fields marked * are required. Applications are reviewed by the TMDealer administrator." to listOf("Fields marked * are required. Applications are reviewed by the TMDealer administrator.", "Поля со * обязательны. Заявки рассматривает администратор TMDealer.", "* bilen bellenen meýdanlar hökmany. Arzalara TMDealer dolandyryjysy seredýär."),
+    "Camera permission is required to scan product codes." to listOf("Camera permission is required to scan product codes.", "Для сканирования QR-кодов требуется доступ к камере.", "QR kodlary skanirlemek üçin kamera rugsady gerek."),
+    "SOLD" to listOf("SOLD", "ПРОДАНО", "SATYLDY"),
+    "Product verified" to listOf("Product verified", "Товар подтверждён", "Önüm tassyklandy"),
+    "Verification result" to listOf("Verification result", "Результат проверки", "Barlagyň netijesi"),
+    "Product" to listOf("Product", "Товар", "Önüm"),
+    "Model" to listOf("Model", "Модель", "Model"),
+    "Manufacturer" to listOf("Manufacturer", "Производитель", "Öndüriji"),
+    "Category" to listOf("Category", "Категория", "Kategoriýa"),
+    "Country of origin" to listOf("Country of origin", "Страна происхождения", "Gelip çykan ýurdy"),
+    "Description" to listOf("Description", "Описание", "Beýany"),
+    "QR code" to listOf("QR code", "QR-код", "QR kod"),
+    "Sold at" to listOf("Sold at", "Дата продажи", "Satylan senesi"),
+    "Sold by" to listOf("Sold by", "Кем продан", "Kim tarapyndan satyldy"),
+    "Code" to listOf("Code", "Код", "Kod"),
+    "Scanned at" to listOf("Scanned at", "Дата сканирования", "Skan edilen senesi"),
+    "Reason for rejection" to listOf("Reason for rejection", "Причина отказа", "Ret edilmeginiň sebäbi"),
+    "Company name" to listOf("Company name", "Название компании", "Kompaniýanyň ady"),
+    "Registration number" to listOf("Registration number", "Регистрационный номер", "Hasaba alyş belgisi"),
+    "Tax number" to listOf("Tax number", "Налоговый номер", "Salgyt belgisi"),
+    "Company address" to listOf("Company address", "Адрес компании", "Kompaniýanyň salgysy"),
+    "Contact person" to listOf("Contact person", "Контактное лицо", "Habarlaşylýan adam"),
+    "Company email" to listOf("Company email", "Email компании", "Kompaniýanyň email-i"),
+    "Company phone" to listOf("Company phone", "Телефон компании", "Kompaniýanyň telefony"),
+    "Total scans" to listOf("Total scans", "Всего сканирований", "Jemi skanlar"),
+    "Found" to listOf("Found", "Найдено", "Tapylan"),
+    "Not found" to listOf("Not found", "Не найдено", "Tapylmady"),
+    "Last scan" to listOf("Last scan", "Последнее сканирование", "Soňky skan"),
     "PRODUCT IDENTIFICATION PLATFORM" to listOf("PRODUCT IDENTIFICATION PLATFORM", "ПЛАТФОРМА ИДЕНТИФИКАЦИИ ПРОДУКЦИИ", "ÖNÜM ÖZLEŞDIRIŞ PLATFORMASY"),
     "Trust Every Product" to listOf("Trust Every Product", "Доверяйте каждому товару", "Her önüme ynanyň"),
     "Verify with TMDealer" to listOf("Verify with TMDealer", "Проверяйте с TMDealer", "TMDealer bilen barlaň"),
@@ -266,8 +310,8 @@ private fun TMDealerApp() {
                     onStats = { navigate("stats") }, onBack = { goBack() }
                 )
                 "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
-                "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
-                "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
+                "history" -> DataPage(title = tr("Scan History"), loader = { api.history() }, onBack = { goBack() })
+                "stats" -> DataPage(title = tr("Statistics"), loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
             }
         }
@@ -324,9 +368,9 @@ private fun LandingPage(language: String, onLanguageChange: (String) -> Unit, on
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TrustChip("QR verification", Modifier.weight(1f))
-                TrustChip("Product details", Modifier.weight(1f))
-                TrustChip("Manufacturer link", Modifier.weight(1f))
+                TrustChip(tr("QR verification"), Modifier.weight(1f))
+                TrustChip(tr("Product details"), Modifier.weight(1f))
+                TrustChip(tr("Manufacturer link"), Modifier.weight(1f))
             }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -845,12 +889,12 @@ private fun ManufacturerWorkspacePage(
         }
         Text(tr("Manage product verification and sales activity from one place."),
             color = Color(0xFF64748B), fontSize = 15.sp)
-        DashboardAction(Icons.Default.QrCodeScanner, "Verify / Register a Sale",
-            "Scan a product QR code and register its sale when eligible", onScan)
-        DashboardAction(Icons.Default.History, "Product Activity",
-            "Review recent product scans and verification results", onHistory)
-        DashboardAction(Icons.Default.BarChart, "Performance Statistics",
-            "Review your account activity and platform statistics", onStats)
+        DashboardAction(Icons.Default.QrCodeScanner, tr("Verify / Register a Sale"),
+            tr("Scan a product QR code and register its sale when eligible"), onScan)
+        DashboardAction(Icons.Default.History, tr("Product Activity"),
+            tr("Review recent product scans and verification results"), onHistory)
+        DashboardAction(Icons.Default.BarChart, tr("Performance Statistics"),
+            tr("Review your account activity and platform statistics"), onStats)
         Surface(color = Color(0xFFE8F0FF), shape = RoundedCornerShape(16.dp)) {
             Text(tr("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints."),
                 color = Navy, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp))
@@ -949,7 +993,7 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                             ProductField("Description", product.stringValue("description"))
                             ProductField("QR code", product.stringValue("code_value"))
                             if (product.get("is_sold")?.asBoolean == true) {
-                                Text("SOLD", color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
+                                Text(tr("SOLD"), color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
                                 ProductField("Sold at", product.stringValue("sold_at"))
                                 ProductField("Sold by", product.stringValue("sold_by_name"))
                             } else if (manufacturer) {
@@ -1050,7 +1094,7 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
 private fun DataMetric(label: String, value: String, modifier: Modifier) {
     Surface(modifier = modifier, color = Color.White, shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, color = Color(0xFF64748B), fontSize = 11.sp)
+            Text(tr(label), color = Color(0xFF64748B), fontSize = 11.sp)
             Text(value, color = Blue, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
     }
@@ -1110,7 +1154,7 @@ private fun JsonObject.stringValue(vararg keys: String): String? {
 private fun ProductField(label: String, value: String?) {
     if (!value.isNullOrBlank()) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = Color(0xFF64748B), fontSize = 11.sp)
+            Text(tr(label), color = Color(0xFF64748B), fontSize = 11.sp)
             Text(value, color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
