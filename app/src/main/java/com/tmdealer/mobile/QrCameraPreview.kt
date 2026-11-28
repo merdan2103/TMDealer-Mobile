@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import android.net.Uri
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
@@ -24,6 +26,7 @@ fun QrCameraPreview(onCodeDetected: (String) -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraExecutor = androidx.compose.runtime.remember { Executors.newSingleThreadExecutor() }
     val scanner = androidx.compose.runtime.remember { BarcodeScanning.getClient() }
+    val delivered = androidx.compose.runtime.remember { AtomicBoolean(false) }
     val previewView = androidx.compose.runtime.remember { PreviewView(context) }
 
     LaunchedEffect(previewView) {
@@ -48,9 +51,9 @@ fun QrCameraPreview(onCodeDetected: (String) -> Unit) {
                     scanner.process(image)
                         .addOnSuccessListener { barcodes ->
                             val raw = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
-                            if (raw != null) {
-                                val code = Regex("/verify/([^/?#]+)")
-                                    .find(raw)?.groupValues?.get(1) ?: raw.trim()
+                            if (raw != null && delivered.compareAndSet(false, true)) {
+                                val uri = runCatching { Uri.parse(raw) }.getOrNull()
+                                val code = if (uri?.host.equals("tmdealer.nstruebel.com", true) && uri?.pathSegments?.size == 2 && uri.pathSegments[0] == "verify") uri.pathSegments[1] else raw.trim()
                                 onCodeDetected(code)
                             }
                         }
