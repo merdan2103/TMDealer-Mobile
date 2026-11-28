@@ -7,6 +7,7 @@ They are **not** deployed by the Android APK build.
 
 - `server-api/app/api_auth.php` replaces `/var/www/tmdealer/app/api_auth.php`. It retains the existing Bearer-token validation and permits active `user` and `manufacturer` accounts. Admin accounts remain excluded.
 - `server-api/public/api/v1/auth/login.php` replaces `/var/www/tmdealer/public/api/v1/auth/login.php` and permits active `user` and `manufacturer` roles.
+- `server-api/public/api/v1/auth/login.php` replaces `/var/www/tmdealer/public/api/v1/auth/login.php` and permits active `user` and `manufacturer` roles.
 - `server-api/public/api/v1/account.php` is installed as `/var/www/tmdealer/public/api/v1/account.php`. It exposes authenticated GET/POST account actions used by the mobile app.
 
 ## Deploy on the TMDealer VPS
@@ -15,6 +16,7 @@ First back up the current authentication helper:
 
 ```bash
 sudo cp /var/www/tmdealer/app/api_auth.php /var/www/tmdealer/app/api_auth.php.bak
+sudo cp /var/www/tmdealer/public/api/v1/auth/login.php /var/www/tmdealer/public/api/v1/auth/login.php.bak
 sudo cp /var/www/tmdealer/public/api/v1/auth/login.php /var/www/tmdealer/public/api/v1/auth/login.php.bak
 sudo install -d -o www-data -g www-data /var/www/tmdealer/public/api/v1
 ```
@@ -25,10 +27,13 @@ Download the three files from this repository's `main` branch (or copy their con
 sudo php -l /var/www/tmdealer/app/api_auth.php
 sudo php -l /var/www/tmdealer/public/api/v1/account.php
 sudo php -l /var/www/tmdealer/public/api/v1/auth/login.php
+sudo php -l /var/www/tmdealer/public/api/v1/auth/login.php
 sudo chown root:www-data /var/www/tmdealer/app/api_auth.php
 sudo chmod 640 /var/www/tmdealer/app/api_auth.php
 sudo chown root:www-data /var/www/tmdealer/public/api/v1/account.php
 sudo chmod 640 /var/www/tmdealer/public/api/v1/account.php
+sudo chown root:www-data /var/www/tmdealer/public/api/v1/auth/login.php
+sudo chmod 640 /var/www/tmdealer/public/api/v1/auth/login.php
 sudo chown root:www-data /var/www/tmdealer/public/api/v1/auth/login.php
 sudo chmod 640 /var/www/tmdealer/public/api/v1/auth/login.php
 ```
@@ -36,6 +41,23 @@ sudo chmod 640 /var/www/tmdealer/public/api/v1/auth/login.php
 ### Nginx routing
 
 The currently saved Nginx configuration whitelists individual API PHP files. Add these locations inside the HTTPS `server` block, beside the existing API route entries:
+
+```nginx
+location = /api/v1/account {
+    rewrite ^ /api/v1/account.php last;
+}
+location = /api/v1/account.php {
+    internal;
+    include snippets/fastcgi-php.conf;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}
+```
+
+Then run `sudo nginx -t && sudo systemctl reload nginx`.
+
+### Nginx routing
+
+The saved Nginx configuration whitelists individual API PHP files. Add these locations inside the HTTPS `server` block, beside the existing API route entries:
 
 ```nginx
 location = /api/v1/account {
