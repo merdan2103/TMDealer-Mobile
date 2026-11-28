@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -229,10 +231,14 @@ private fun TMDealerApp() {
     val context = LocalContext.current
     val api = remember { ApiClient.create(context) }
     val navStack = remember {
-        mutableStateListOf(if (TokenStorage.get(context) == null) "home" else "checking")
+        mutableStateListOf<String>().apply {
+            add("home")
+            if (TokenStorage.get(context) != null) add("checking")
+        }
     }
     val page = navStack.last()
     var currentUser by remember { mutableStateOf<UserDto?>(null) }
+    var sessionError by remember { mutableStateOf<String?>(null) }
     var pendingEmail by remember { mutableStateOf("") }
     var appLanguage by remember {
         mutableStateOf(context.getSharedPreferences("tmdealer_preferences", android.content.Context.MODE_PRIVATE)
@@ -277,9 +283,17 @@ private fun TMDealerApp() {
                     status = userJson?.get("status")?.asString
                 )
                 replacePage(if (role.equals("manufacturer", true)) "manufacturer" else "user")
-            } catch (_: Exception) {
-                TokenStorage.clear(context)
-                replacePage("home")
+            } catch (e: Exception) {
+                // Preserve the saved token on temporary network/server errors.
+                // Only an explicit authentication rejection should sign the user out.
+                if (e is HttpException && (e.code() == 401 || e.code() == 403)) {
+                    TokenStorage.clear(context)
+                    currentUser = null
+                    replacePage("home")
+                } else {
+                    sessionError = readableError(e)
+                    replacePage("session_error")
+                }
             }
         }
     }
@@ -295,7 +309,25 @@ private fun TMDealerApp() {
         androidx.compose.runtime.CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
         Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = Pale) {
             when (page) {
-                "home" -> LandingPage(language = appLanguage, onLanguageChange = { changeLanguage(it) }, onSignIn = { navigate("login") }, onRegister = { navigate("register") })
+                "home" -> LandingPage(
+                    language = appLanguage,
+                    authenticated = currentUser != null,
+                    onLanguageChange = { changeLanguage(it) },
+                    onSignIn = { navigate("login") },
+                    onProfile = {
+                        navigate(if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user")
+                    }
+                )
+                "session_error" -> Column(
+                    Modifier.fillMaxSize().padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Default.Verified, null, tint = Blue, modifier = Modifier.size(48.dp))
+                    Text("Your session is saved", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(sessionError ?: "Could not connect. Please try again.", color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                    Button(onClick = { sessionError = null; replacePage("checking") }) { Text(tr("Retry")) }
+                }
                 "login" -> LoginPage(
                     api = api, onBack = { goBack() }, onRegister = { navigate("register") },
                     onSuccess = { user ->
@@ -339,83 +371,132 @@ private fun TMDealerApp() {
 }
 
 @Composable
-private fun LandingPage(language: String, onLanguageChange: (String) -> Unit, onSignIn: () -> Unit, onRegister: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+private fun LandingPage(
+    language: String,
+    authenticated: Boolean,
+    onLanguageChange: (String) -> Unit,
+    onSignIn: () -> Unit,
+    onProfile: () -> Unit
+) {
+    val pageBackground = Brush.verticalGradient(
+        listOf(Color(0xFFE7F0FF), Color(0xFFF8FAFF), Color(0xFFE9FBF5))
+    )
+    Column(Modifier.fillMaxSize().background(pageBackground).verticalScroll(rememberScrollState())) {
         Row(
-            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.96f))
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Brand()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LanguagePicker(language, onLanguageChange)
-                TextButton(onClick = onSignIn) { Text(tr("Sign In"), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-            }
-        }
-        Column(
-            Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color(0xFFE3EDFF), Color(0xFFF4F7FC))))
-                .padding(horizontal = 22.dp, vertical = 26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(15.dp)
-        ) {
-            Surface(color = Color(0xFFD5E4FF), shape = RoundedCornerShape(50)) {
-                Text(tr("PRODUCT IDENTIFICATION PLATFORM"), color = Blue, fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp))
-            }
-            Text(tr("Trust Every Product"), color = Navy, fontSize = 33.sp, lineHeight = 39.sp,
-                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-            Text(tr("Verify with TMDealer"), color = Blue, fontSize = 24.sp,
-                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(tr("Identify products, verify authenticity and connect manufacturers with customers through one simple platform."),
-                color = Color(0xFF52627A), fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onRegister, modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(14.dp)) { Text(tr("Create Account"), fontWeight = FontWeight.Bold) }
-                OutlinedButton(onClick = onSignIn, modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(14.dp)) { Text(tr("Sign In"), fontWeight = FontWeight.Bold) }
-            }
-            Box(
-                Modifier.fillMaxWidth().height(178.dp)
-                    .background(Brush.linearGradient(listOf(Color(0xFF102A56), Color(0xFF155EEF), Color(0xFF3995FF))), RoundedCornerShape(26.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(58.dp))
-                    Text(tr("Scan • Verify • Trust"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(tr("Product information at your fingertips"), color = Color(0xFFE1ECFF), fontSize = 13.sp)
+                Spacer(Modifier.width(8.dp))
+                if (authenticated) {
+                    IconButton(
+                        onClick = onProfile,
+                        modifier = Modifier.size(46.dp).background(Color(0xFFE8F1FF), RoundedCornerShape(16.dp))
+                    ) {
+                        Icon(Icons.Default.Person, contentDescription = "Profile", tint = Blue,
+                            modifier = Modifier.size(27.dp))
+                    }
+                } else {
+                    Button(
+                        onClick = onSignIn,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                    ) { Text(tr("Sign In"), fontWeight = FontWeight.Bold) }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TrustChip(tr("QR verification"), Modifier.weight(1f))
-                TrustChip(tr("Product details"), Modifier.weight(1f))
-                TrustChip(tr("Manufacturer link"), Modifier.weight(1f))
-            }
         }
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            Text(tr("One platform. More confidence."), color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            FeatureCard(tr("QR Verification"), tr("Scan a product code and access its verified information."))
-            FeatureCard(tr("Product Transparency"), tr("Review product details, origin and manufacturer information before purchase."))
-            FeatureCard(tr("For Manufacturers"), tr("Connect your products with customers through unique product identification."))
+
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Surface(
-                color = Color(0xFFE8F0FF), shape = RoundedCornerShape(20.dp),
+                color = Color.White,
+                shape = RoundedCornerShape(28.dp),
+                shadowElevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Verified, null, tint = Blue, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Confidence starts with verification"), color = Navy, fontWeight = FontWeight.Bold)
-                        Text(tr("Use TMDealer to check product identity with a QR scan."), color = Color(0xFF52627A), fontSize = 12.sp)
+                Box(
+                    Modifier.background(
+                        Brush.linearGradient(listOf(Color(0xFF123D8D), Color(0xFF1267E8), Color(0xFF16A6A0)))
+                    ).padding(horizontal = 21.dp, vertical = 24.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
+                    ) {
+                        Surface(color = Color.White.copy(alpha = 0.17f), shape = RoundedCornerShape(50)) {
+                            Text("PRODUCT IDENTIFICATION PLATFORM", color = Color.White, fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                        Text(tr("Trust Every Product"), color = Color.White, fontSize = 30.sp,
+                            lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        Text(tr("Verify with TMDealer"), color = Color(0xFFD9FFF4), fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Box(
+                            Modifier.size(108.dp).background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(72.dp))
+                        }
+                        Text(
+                            tr("Identify products, verify authenticity and connect manufacturers with customers through one simple platform."),
+                            color = Color.White, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Verified, null, tint = Color(0xFF9BFFD7), modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text("SCAN  •  VERIFY  •  TRUST", color = Color.White,
+                                fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                        }
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                LandingFeatureCard(Icons.Default.QrCodeScanner, tr("QR Verification"),
+                    tr("Verify products instantly"), Color(0xFF155EEF), Modifier.weight(1f))
+                LandingFeatureCard(Icons.Default.Verified, tr("Product Trust"),
+                    tr("Reliable product information"), Color(0xFF0D9B83), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                LandingFeatureCard(Icons.Default.Factory, tr("For Manufacturers"),
+                    tr("Manage products and QR codes"), Color(0xFF8755D9), Modifier.weight(1f))
+                LandingFeatureCard(Icons.Default.Person, tr("Easy to Use"),
+                    tr("Everything in one app"), Color(0xFFE18A25), Modifier.weight(1f))
+            }
         }
-        Text(tr("© TMDealer • Product Identification Platform"), color = Color(0xFF7A8799),
-            fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
+        Text(tr("© TMDealer • Product Identification Platform"), color = Color(0xFF718096),
+            fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            textAlign = TextAlign.Center)
     }
 }
 
+@Composable
+private fun LandingFeatureCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(modifier = modifier, color = Color.White.copy(alpha = 0.97f),
+        shape = RoundedCornerShape(20.dp), shadowElevation = 3.dp) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Box(Modifier.size(38.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = accent, modifier = Modifier.size(23.dp))
+            }
+            Text(title, color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(description, color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 15.sp)
+        }
+    }
+}
 @Composable
 private fun TrustChip(label: String, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, color = Color.White.copy(alpha = 0.82f), shape = RoundedCornerShape(12.dp)) {
@@ -426,12 +507,11 @@ private fun TrustChip(label: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Brand() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(42.dp).background(Blue, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            Text("TM", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-        }
-        Text("TMDealer", color = Navy, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-    }
+    Image(
+        painter = painterResource(id = R.drawable.tmdealer_logo),
+        contentDescription = "TMDealer approved logo",
+        modifier = Modifier.width(78.dp).height(92.dp)
+    )
 }
 
 @Composable
