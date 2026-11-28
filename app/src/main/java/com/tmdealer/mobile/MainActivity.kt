@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -415,48 +416,41 @@ private fun LandingPage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(28.dp),
-                shadowElevation = 5.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    Modifier.background(
-                        Brush.linearGradient(listOf(Color(0xFF123D8D), Color(0xFF1267E8), Color(0xFF16A6A0)))
-                    ).padding(horizontal = 21.dp, vertical = 24.dp)
+            Surface(color = Color.White, shape = RoundedCornerShape(28.dp), shadowElevation = 5.dp,
+                modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.background(Brush.linearGradient(listOf(Color(0xFF123D8D), Color(0xFF1267E8), Color(0xFF16A6A0))))
+                        .padding(horizontal = 21.dp, vertical = 25.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(13.dp)
-                    ) {
-                        Surface(color = Color.White.copy(alpha = 0.17f), shape = RoundedCornerShape(50)) {
-                            Text("PRODUCT IDENTIFICATION PLATFORM", color = Color.White, fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                        }
-                        Text(tr("Trust Every Product"), color = Color.White, fontSize = 30.sp,
-                            lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                        Text(tr("Verify with TMDealer"), color = Color(0xFFD9FFF4), fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Box(
-                            Modifier.size(108.dp).background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(72.dp))
-                        }
-                        Text(
-                            tr("Identify products, verify authenticity and connect manufacturers with customers through one simple platform."),
-                            color = Color.White, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Verified, null, tint = Color(0xFF9BFFD7), modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(7.dp))
-                            Text("SCAN  •  VERIFY  •  TRUST", color = Color.White,
-                                fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
-                        }
+                    Surface(color = Color.White.copy(alpha = 0.17f), shape = RoundedCornerShape(50)) {
+                        Text("PRODUCT IDENTIFICATION PLATFORM", color = Color.White, fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                    }
+                    Text(tr("Trust Every Product"), color = Color.White, fontSize = 30.sp,
+                        lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                    Text(tr("Verify with TMDealer"), color = Color(0xFFD9FFF4), fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(tr("Identify products, verify authenticity and connect manufacturers with customers through one simple platform."),
+                        color = Color.White, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Verified, null, tint = Color(0xFF9BFFD7), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("SCAN  •  VERIFY  •  TRUST", color = Color.White,
+                            fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                     }
                 }
+            }
+            Surface(color = Color.White, shape = RoundedCornerShape(24.dp), shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth()) {
+                Image(
+                    painter = painterResource(id = R.drawable.product_verification_hero),
+                    contentDescription = "A smartphone scanning the QR code on a product box, with verified product details",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(220.dp)
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 LandingFeatureCard(Icons.Default.QrCodeScanner, tr("QR Verification"),
