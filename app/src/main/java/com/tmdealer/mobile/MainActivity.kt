@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -416,19 +417,127 @@ private fun AuthFrame(title: String, subtitle: String, onBack: () -> Unit, conte
 }
 
 @Composable
+private fun AccountPage(
+    user: UserDto?,
+    onBack: () -> Unit,
+    onChangePassword: () -> Unit,
+    onApplyManufacturer: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Text("Account & Settings", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Personal information", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                ProductField("Full name", user?.full_name)
+                ProductField("Username", user?.username)
+                ProductField("Email", user?.email)
+                ProductField("Phone", user?.phone)
+                ProductField("Account type", user?.role?.replaceFirstChar { it.uppercase() } ?: "User")
+                ProductField("Account status", user?.status)
+            }
+        }
+        Text("Security", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        DashboardAction(Icons.Default.Verified, "Reset password", "Send a secure password reset link to your email", onChangePassword)
+        Text("Account type", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (!user?.role.equals("manufacturer", true)) {
+            DashboardAction(Icons.Default.Factory, "Apply for Manufacturer", "Request a manufacturer account for your company", onApplyManufacturer)
+        } else {
+            FeatureCard("Manufacturer account", "Your account is registered with the Manufacturer role.")
+        }
+        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Logout, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Sign Out")
+        }
+    }
+}
+
+@Composable
+private fun PasswordResetPage(api: TmDealerApi, email: String, onBack: () -> Unit) {
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Text("Password reset", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("We will send a secure password reset link to the email address registered to your TMDealer account.",
+            color = Color(0xFF64748B))
+        Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
+            Text(email.ifBlank { "No email address is available for this account." },
+                color = Navy, modifier = Modifier.fillMaxWidth().padding(16.dp), fontWeight = FontWeight.SemiBold)
+        }
+        message?.let { Text(it, color = if (isError) MaterialTheme.colorScheme.error else Color(0xFF16834A)) }
+        Button(
+            enabled = !busy && email.isNotBlank(),
+            onClick = {
+                busy = true
+                message = null
+                scope.launch {
+                    try {
+                        val result = api.forgotPassword(ResendCodeRequest(email))
+                        message = result.message ?: if (result.success) "If the account exists, a reset link has been sent." else "Unable to request a password reset."
+                        isError = !result.success
+                    } catch (e: Exception) {
+                        message = readableError(e)
+                        isError = true
+                    } finally { busy = false }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            else Text("Send reset link")
+        }
+    }
+}
+
+@Composable
+private fun ManufacturerApplicationPage(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Text("Manufacturer application", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("The mobile application form must use the same fields and submission handler as the TMDealer website.",
+            color = Color(0xFF52627A))
+        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Application form is not connected yet", color = Navy, fontWeight = FontWeight.Bold)
+                Text("I need the website's account.php / manufacturer application handler and its form-processing PHP file to reproduce the exact company fields, validation and approval workflow. No application will be submitted from this screen until it is connected to the real backend.",
+                    color = Color(0xFF64748B), fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun DashboardPage(
     user: UserDto?,
     manufacturer: Boolean,
     onScan: () -> Unit,
     onHistory: () -> Unit,
     onStats: () -> Unit,
+    onSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Brand()
-            IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onSettings) { Icon(Icons.Default.Person, contentDescription = "Account settings", tint = Navy) }
+                IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
+            }
         }
         Text(if (manufacturer) "Manufacturer Dashboard" else "Welcome to TMDealer",
             color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
