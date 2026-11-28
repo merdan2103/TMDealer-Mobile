@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../../../app/auth.php';
+require_once __DIR__ . '/auth.php';
 
 function api_json_response(int $status, array $data): never
 {
