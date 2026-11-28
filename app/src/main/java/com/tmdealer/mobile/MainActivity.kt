@@ -493,7 +493,16 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                 }
                 if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            error?.let { message ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                    if (result == null && !busy) {
+                        OutlinedButton(onClick = { error = null; scanning = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Try scanning again")
+                        }
+                    }
+                }
+            }
             result?.let { response ->
                 val product = response.getAsJsonObject("product")
                 Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
