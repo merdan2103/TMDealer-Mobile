@@ -98,7 +98,35 @@ private val appTranslations = mapOf(
     "Mark as sold" to listOf("Mark as sold", "Отметить как проданный", "Satylan diýip belle"),
     "Scan Another Product" to listOf("Scan Another Product", "Сканировать другой товар", "Başga önümi skanirle"),
     "Your activity" to listOf("Your activity", "Ваша активность", "Siziň işjeňligiňiz"),
-    "No scan history yet." to listOf("No scan history yet.", "История сканирований пока пуста.", "Skan taryhy entek ýok.")
+    "No scan history yet." to listOf("No scan history yet.", "История сканирований пока пуста.", "Skan taryhy entek ýok."),
+    "PRODUCT IDENTIFICATION PLATFORM" to listOf("PRODUCT IDENTIFICATION PLATFORM", "ПЛАТФОРМА ИДЕНТИФИКАЦИИ ПРОДУКЦИИ", "ÖNÜM ÖZLEŞDIRIŞ PLATFORMASY"),
+    "Trust Every Product" to listOf("Trust Every Product", "Доверяйте каждому товару", "Her önüme ynanyň"),
+    "Verify with TMDealer" to listOf("Verify with TMDealer", "Проверяйте с TMDealer", "TMDealer bilen barlaň"),
+    "Identify products, verify authenticity and connect manufacturers with customers through one simple platform." to listOf("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.", "Идентифицируйте товары, проверяйте подлинность и связывайте производителей с покупателями на одной платформе.", "Önümleri anyklaň, hakykylygyny barlaň we öndürijileri müşderiler bilen bir platformada birleşdiriň."),
+    "Scan • Verify • Trust" to listOf("Scan • Verify • Trust", "Сканируй • Проверяй • Доверяй", "Skanirle • Barla • Ynan"),
+    "Product information at your fingertips" to listOf("Product information at your fingertips", "Информация о товаре всегда под рукой", "Önüm barada maglumat elýeterli"),
+    "One platform. More confidence." to listOf("One platform. More confidence.", "Одна платформа. Больше уверенности.", "Bir platforma. Has köp ynam."),
+    "Confidence starts with verification" to listOf("Confidence starts with verification", "Уверенность начинается с проверки", "Ynam barlagdan başlanýar"),
+    "Use TMDealer to check product identity with a QR scan." to listOf("Use TMDealer to check product identity with a QR scan.", "Используйте TMDealer для проверки товара по QR-коду.", "QR kod arkaly önümi barlamak üçin TMDealer ulanyň."),
+    "Email or username" to listOf("Email or username", "Email или имя пользователя", "Email ýa-da ulanyjy ady"),
+    "Password" to listOf("Password", "Пароль", "Açar söz"),
+    "Don't have an account? Create one" to listOf("Don't have an account? Create one", "Нет аккаунта? Создайте его", "Hasabyňyz ýokmy? Dörediň"),
+    "Phone number" to listOf("Phone number", "Номер телефона", "Telefon belgisi"),
+    "Password (minimum 12 characters)" to listOf("Password (minimum 12 characters)", "Пароль (не менее 12 символов)", "Açar söz (iň az 12 harp)"),
+    "Confirm password" to listOf("Confirm password", "Подтвердите пароль", "Açar sözi tassyklaň"),
+    "Verification code" to listOf("Verification code", "Код подтверждения", "Tassyklaýyş kody"),
+    "Verify Email" to listOf("Verify Email", "Подтвердить email", "Email-i tassyklaň"),
+    "Resend verification code" to listOf("Resend verification code", "Отправить код повторно", "Kody täzeden iber"),
+    "Manufacturer Workspace" to listOf("Manufacturer Workspace", "Рабочее пространство производителя", "Öndürijiniň iş paneli"),
+    "Manage product verification and sales activity from one place." to listOf("Manage product verification and sales activity from one place.", "Управляйте проверкой товаров и продажами в одном месте.", "Önüm barlagyny we satuw işjeňligini bir ýerden dolandyryň."),
+    "Verify / Register a Sale" to listOf("Verify / Register a Sale", "Проверить / Зарегистрировать продажу", "Barla / Satuwy bellige al"),
+    "Scan a product QR code and register its sale when eligible" to listOf("Scan a product QR code and register its sale when eligible", "Сканируйте QR-код товара и зарегистрируйте продажу, если это разрешено", "Önümiň QR koduny skanirläp, rugsat berilse satuwy bellige alyň"),
+    "Product Activity" to listOf("Product Activity", "Активность товаров", "Önüm işjeňligi"),
+    "Review recent product scans and verification results" to listOf("Review recent product scans and verification results", "Просмотр последних сканирований и результатов проверки", "Soňky skanlary we barlag netijelerini gör"),
+    "Performance Statistics" to listOf("Performance Statistics", "Статистика работы", "Iş statistikasy"),
+    "Review your account activity and platform statistics" to listOf("Review your account activity and platform statistics", "Просмотр активности аккаунта и статистики платформы", "Hasap işjeňligini we platforma statistikasyny gör"),
+    "Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints." to listOf("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints.", "Создание и редактирование товаров пока не подключены к API производителя. Сейчас доступны проверка, регистрация продажи, история и статистика.", "Önüm döretmek we redaktirlemek öndüriji API-sine entek birikdirilmedi. Häzirki wagtda barlag, satuwy bellige almak, taryh we statistika elýeterlidir."),
+    "Scan a product QR code to check its information and authenticity." to listOf("Scan a product QR code to check its information and authenticity.", "Сканируйте QR-код товара для проверки информации и подлинности.", "Önümiň maglumatyny we hakykylygyny barlamak üçin QR kody skanirläň.")
 )
 
 @Composable
@@ -204,7 +232,7 @@ private fun TMDealerApp() {
         androidx.compose.runtime.CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
         Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = Pale) {
             when (page) {
-                "home" -> LandingPage(onSignIn = { navigate("login") }, onRegister = { navigate("register") })
+                "home" -> LandingPage(language = appLanguage, onLanguageChange = { changeLanguage(it) }, onSignIn = { navigate("login") }, onRegister = { navigate("register") })
                 "login" -> LoginPage(
                     api = api, onBack = { goBack() }, onRegister = { navigate("register") },
                     onSuccess = { user ->
@@ -248,7 +276,7 @@ private fun TMDealerApp() {
 }
 
 @Composable
-private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
+private fun LandingPage(language: String, onLanguageChange: (String) -> Unit, onSignIn: () -> Unit, onRegister: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(
             Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 14.dp),
@@ -256,7 +284,10 @@ private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Brand()
-            TextButton(onClick = onSignIn) { Text(tr("Sign In"), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LanguagePicker(language, onLanguageChange)
+                TextButton(onClick = onSignIn) { Text(tr("Sign In"), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            }
         }
         Column(
             Modifier.fillMaxWidth()
@@ -300,9 +331,9 @@ private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             Text(tr("One platform. More confidence."), color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            FeatureCard("QR Verification", "Scan a product code and access its verified information.")
-            FeatureCard("Product Transparency", "Review product details, origin and manufacturer information before purchase.")
-            FeatureCard("For Manufacturers", "Connect your products with customers through unique product identification.")
+            FeatureCard(tr("QR Verification"), tr("Scan a product code and access its verified information."))
+            FeatureCard(tr("Product Transparency"), tr("Review product details, origin and manufacturer information before purchase."))
+            FeatureCard(tr("For Manufacturers"), tr("Connect your products with customers through unique product identification."))
             Surface(
                 color = Color(0xFFE8F0FF), shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -607,6 +638,8 @@ private fun AccountPage(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
             Text(tr("My Account"), color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            LanguagePicker(language, onLanguageChange)
         }
         Text(tr("Manage your TMDealer profile and account settings."), color = Color(0xFF64748B))
         if (loading) {
@@ -772,7 +805,7 @@ private fun DashboardPage(
                 IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
             }
         }
-        Text(if (manufacturer) "Manufacturer Dashboard" else "Welcome to TMDealer",
+        Text(tr(if (manufacturer) "Manufacturer Dashboard" else "Welcome to TMDealer"),
             color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
         Text(user?.full_name ?: user?.username ?: "TMDealer account", color = Color(0xFF64748B))
         Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
@@ -781,7 +814,7 @@ private fun DashboardPage(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(user?.email ?: "Signed in", color = Navy, fontWeight = FontWeight.Bold)
-                    Text(if (manufacturer) "Manufacturer account" else "Customer account", color = Color(0xFF64748B), fontSize = 12.sp)
+                    Text(tr(if (manufacturer) "Manufacturer account" else "Customer account"), color = Color(0xFF64748B), fontSize = 12.sp)
                 }
             }
         }
@@ -789,7 +822,7 @@ private fun DashboardPage(
             Text(tr("Manage your product activity and review platform statistics."), color = Color(0xFF64748B))
             DashboardAction(Icons.Default.Factory, tr("Manufacturer workspace"), tr("Product and account tools"), onWorkspace)
         } else {
-            Text("Scan a product QR code to check its information and authenticity.", color = Color(0xFF64748B))
+            Text(tr("Scan a product QR code to check its information and authenticity."), color = Color(0xFF64748B))
         }
         DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
         DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
@@ -808,9 +841,9 @@ private fun ManufacturerWorkspacePage(
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Manufacturer Workspace", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Manufacturer Workspace"), color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Manage product verification and sales activity from one place.",
+        Text(tr("Manage product verification and sales activity from one place."),
             color = Color(0xFF64748B), fontSize = 15.sp)
         DashboardAction(Icons.Default.QrCodeScanner, "Verify / Register a Sale",
             "Scan a product QR code and register its sale when eligible", onScan)
@@ -819,7 +852,7 @@ private fun ManufacturerWorkspacePage(
         DashboardAction(Icons.Default.BarChart, "Performance Statistics",
             "Review your account activity and platform statistics", onStats)
         Surface(color = Color(0xFFE8F0FF), shape = RoundedCornerShape(16.dp)) {
-            Text("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints.",
+            Text(tr("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints."),
                 color = Navy, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp))
         }
     }
