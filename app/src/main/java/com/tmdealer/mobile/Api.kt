@@ -68,6 +68,9 @@ interface TmDealerApi {
     @POST("api/v1/auth/resend-verification")
     suspend fun resendVerification(@Body request: ResendCodeRequest): ApiMessage
 
+    @POST("api/v1/auth/forgot-password")
+    suspend fun forgotPassword(@Body request: ResendCodeRequest): ApiMessage
+
     @POST("api/v1/auth/logout")
     suspend fun logout(): ApiMessage
 
