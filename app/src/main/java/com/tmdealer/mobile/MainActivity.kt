@@ -549,11 +549,11 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
 
 @Composable
 private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: () -> Unit) {
-    var data by remember { mutableStateOf<String?>(null) }
+    var data by remember { mutableStateOf<JsonObject?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(title) {
-        try { data = loader().toString() }
+        try { data = loader() }
         catch (e: Exception) { error = readableError(e) }
         finally { loading = false }
     }
@@ -566,9 +566,54 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
         when {
             loading -> CircularProgressIndicator()
             error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
-            data != null -> Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
-                Text(data!!, modifier = Modifier.padding(16.dp), color = Navy, fontSize = 13.sp)
+            title == "Statistics" && data != null -> {
+                val stats = data!!.getAsJsonObject("statistics") ?: data!!
+                Text("Your activity", color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DataMetric("Total scans", stats.stringValue("total_scans") ?: "0", Modifier.weight(1f))
+                    DataMetric("Found", stats.stringValue("found_scans") ?: "0", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DataMetric("Not found", stats.stringValue("not_found_scans") ?: "0", Modifier.weight(1f))
+                    DataMetric("Last scan", stats.stringValue("last_scanned_at") ?: "—", Modifier.weight(1f))
+                }
             }
+            title == "Scan History" && data != null -> {
+                val items = data!!.getAsJsonArray("items")
+                if (items == null || items.size() == 0) {
+                    Text("No scan history yet.", color = Color(0xFF64748B))
+                } else {
+                    items.forEach { element ->
+                        val item = element.asJsonObject
+                        Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(item.stringValue("product_name") ?: item.stringValue("code_value") ?: "Scanned product",
+                                    color = Navy, fontWeight = FontWeight.Bold)
+                                ProductField("Code", item.stringValue("code_value"))
+                                ProductField("Model", item.stringValue("model"))
+                                ProductField("Manufacturer", item.stringValue("manufacturer_name"))
+                                ProductField("Scanned at", item.stringValue("scanned_at"))
+                                Text(item.stringValue("result") ?: "Unknown result",
+                                    color = if (item.stringValue("result").equals("found", true)) Color(0xFF16834A) else Color(0xFFB42318),
+                                    fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            data != null -> Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Text(data!!.toString(), modifier = Modifier.padding(16.dp), color = Navy, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataMetric(label: String, value: String, modifier: Modifier) {
+    Surface(modifier = modifier, color = Color.White, shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, color = Color(0xFF64748B), fontSize = 11.sp)
+            Text(value, color = Blue, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
     }
 }
