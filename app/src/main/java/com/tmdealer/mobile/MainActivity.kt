@@ -114,6 +114,25 @@ private val appTranslations = mapOf(
     "Review product details, origin and manufacturer information before purchase." to listOf("Review product details, origin and manufacturer information before purchase.", "Проверяйте описание, происхождение и производителя перед покупкой.", "Satyn almazdan ozal önümiň beýanyny, gelip çykyşyny we öndürijisini barlaň."),
     "For Manufacturers" to listOf("For Manufacturers", "Для производителей", "Öndürijiler üçin"),
     "Connect your products with customers through unique product identification." to listOf("Connect your products with customers through unique product identification.", "Связывайте товары с покупателями с помощью уникальной идентификации.", "Özboluşly önüm belgileri arkaly önümleri müşderiler bilen birleşdiriň."),
+    "Total scans" to listOf("Total scans", "Всего сканирований", "Jemi skanlar"),
+    "Found" to listOf("Found", "Найдено", "Tapylan"),
+    "Not found" to listOf("Not found", "Не найдено", "Tapylmady"),
+    "Last scan" to listOf("Last scan", "Последнее сканирование", "Soňky skan"),
+    "Welcome back" to listOf("Welcome back", "С возвращением", "Täzeden hoş geldiňiz"),
+    "Sign in to your TMDealer account" to listOf("Sign in to your TMDealer account", "Войдите в аккаунт TMDealer", "TMDealer hasabyňyza giriň"),
+    "Create account" to listOf("Create account", "Создать аккаунт", "Hasap döretmek"),
+    "Register your TMDealer account" to listOf("Register your TMDealer account", "Зарегистрируйте аккаунт TMDealer", "TMDealer hasabyňyzy bellige alyň"),
+    "Verify your email" to listOf("Verify your email", "Подтвердите email", "Email-iňizi tassyklaň"),
+    "Enter the six-digit code sent to $email" to listOf("Enter the six-digit code sent to $email", "Введите шестизначный код, отправленный на $email", "$email salgysyna iberilen alty belgili kody giriziň"),
+    "QR verification" to listOf("QR verification", "Проверка QR-кода", "QR barlagy"),
+    "Product details" to listOf("Product details", "Информация о товаре", "Önüm maglumatlary"),
+    "Manufacturer link" to listOf("Manufacturer link", "Связь с производителем", "Öndüriji bilen baglanyşyk"),
+    "QR Verification" to listOf("QR Verification", "Проверка QR-кода", "QR barlagy"),
+    "Scan a product code and access its verified information." to listOf("Scan a product code and access its verified information.", "Сканируйте код товара и получите проверенную информацию.", "Önüm koduny skanirläp, tassyklanan maglumatlary alyň."),
+    "Product Transparency" to listOf("Product Transparency", "Прозрачность информации о товаре", "Önüm maglumatlarynyň aýdyňlygy"),
+    "Review product details, origin and manufacturer information before purchase." to listOf("Review product details, origin and manufacturer information before purchase.", "Проверяйте описание, происхождение и производителя перед покупкой.", "Satyn almazdan ozal önümiň beýanyny, gelip çykyşyny we öndürijisini barlaň."),
+    "For Manufacturers" to listOf("For Manufacturers", "Для производителей", "Öndürijiler üçin"),
+    "Connect your products with customers through unique product identification." to listOf("Connect your products with customers through unique product identification.", "Связывайте товары с покупателями с помощью уникальной идентификации.", "Özboluşly önüm belgileri arkaly önümleri müşderiler bilen birleşdiriň."),
     "Confidence starts with verification" to listOf("Confidence starts with verification", "Уверенность начинается с проверки", "Ynam barlagdan başlanýar"),
     "Fields marked * are required. Applications are reviewed by the TMDealer administrator." to listOf("Fields marked * are required. Applications are reviewed by the TMDealer administrator.", "Поля со * обязательны. Заявки рассматривает администратор TMDealer.", "* bilen bellenen meýdanlar hökmany. Arzalara TMDealer dolandyryjysy seredýär."),
     "Camera permission is required to scan product codes." to listOf("Camera permission is required to scan product codes.", "Для сканирования QR-кодов требуется доступ к камере.", "QR kodlary skanirlemek üçin kamera rugsady gerek."),
@@ -310,8 +329,8 @@ private fun TMDealerApp() {
                     onStats = { navigate("stats") }, onBack = { goBack() }
                 )
                 "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
-                "history" -> DataPage(title = tr("Scan History"), loader = { api.history() }, onBack = { goBack() })
-                "stats" -> DataPage(title = tr("Statistics"), loader = { api.statistics() }, onBack = { goBack() })
+                "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
+                "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
             }
         }
@@ -1043,7 +1062,7 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text(title, color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(tr(title), color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         }
         when {
             loading -> CircularProgressIndicator()
@@ -1052,12 +1071,12 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
                 val stats = data!!.getAsJsonObject("statistics") ?: data!!
                 Text(tr("Your activity"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DataMetric("Total scans", stats.stringValue("total_scans") ?: "0", Modifier.weight(1f))
-                    DataMetric("Found", stats.stringValue("found_scans") ?: "0", Modifier.weight(1f))
+                    DataMetric(tr("Total scans"), stats.stringValue("total_scans") ?: "0", Modifier.weight(1f))
+                    DataMetric(tr("Found"), stats.stringValue("found_scans") ?: "0", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DataMetric("Not found", stats.stringValue("not_found_scans") ?: "0", Modifier.weight(1f))
-                    DataMetric("Last scan", stats.stringValue("last_scanned_at") ?: "—", Modifier.weight(1f))
+                    DataMetric(tr("Not found"), stats.stringValue("not_found_scans") ?: "0", Modifier.weight(1f))
+                    DataMetric(tr("Last scan"), stats.stringValue("last_scanned_at") ?: "—", Modifier.weight(1f))
                 }
             }
             title == "Scan History" && data != null -> {
