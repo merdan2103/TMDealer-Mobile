@@ -1,29 +1,44 @@
 package com.tmdealer.mobile
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Factory
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Factory
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.google.gson.JsonObject
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 private val Navy = Color(0xFF102A56)
 private val Blue = Color(0xFF155EEF)
@@ -38,7 +53,35 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun TMDealerApp() {
-    var page by remember { mutableStateOf("home") }
+    val context = LocalContext.current
+    val api = remember { ApiClient.create(context) }
+    var page by remember { mutableStateOf(if (TokenStorage.get(context) == null) "home" else "checking") }
+    var currentUser by remember { mutableStateOf<UserDto?>(null) }
+    var pendingEmail by remember { mutableStateOf("") }
+
+    LaunchedEffect(page) {
+        if (page == "checking") {
+            try {
+                val response = api.me()
+                val userJson = response.getAsJsonObject("user")
+                val role = userJson?.get("role")?.asString ?: "user"
+                currentUser = UserDto(
+                    id = userJson?.get("id")?.asLong ?: 0,
+                    full_name = userJson?.get("full_name")?.asString,
+                    username = userJson?.get("username")?.asString,
+                    email = userJson?.get("email")?.asString,
+                    phone = userJson?.get("phone")?.asString,
+                    role = role,
+                    status = userJson?.get("status")?.asString
+                )
+                page = if (role.equals("manufacturer", true)) "manufacturer" else "user"
+            } catch (_: Exception) {
+                TokenStorage.clear(context)
+                page = "home"
+            }
+        }
+    }
+
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Blue,
@@ -49,79 +92,120 @@ private fun TMDealerApp() {
     ) {
         Surface(Modifier.fillMaxSize(), color = Pale) {
             when (page) {
-                "login" -> LoginPage(onBack = { page = "home" })
-                else -> LandingPage(onSignIn = { page = "login" }, onGetStarted = { page = "login" })
+                "home" -> LandingPage(
+                    onSignIn = { page = "login" },
+                    onRegister = { page = "register" }
+                )
+                "login" -> LoginPage(
+                    api = api,
+                    onBack = { page = "home" },
+                    onRegister = { page = "register" },
+                    onSuccess = { user ->
+                        TokenStorage.get(context)
+                        currentUser = user
+                        page = if (user.role.equals("manufacturer", true)) "manufacturer" else "user"
+                    }
+                )
+                "register" -> RegisterPage(
+                    api = api,
+                    onBack = { page = "home" },
+                    onRegistered = { email ->
+                        pendingEmail = email
+                        page = "verify"
+                    }
+                )
+                "verify" -> VerifyPage(
+                    api = api,
+                    email = pendingEmail,
+                    onBack = { page = "register" },
+                    onVerified = { page = "login" }
+                )
+                "user" -> DashboardPage(
+                    user = currentUser,
+                    manufacturer = false,
+                    onScan = { page = "scan" },
+                    onHistory = { page = "history" },
+                    onStats = { page = "stats" },
+                    onLogout = {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            runCatching { api.logout() }
+                        }
+                        TokenStorage.clear(context)
+                        currentUser = null
+                        page = "home"
+                    }
+                )
+                "manufacturer" -> DashboardPage(
+                    user = currentUser,
+                    manufacturer = true,
+                    onScan = { page = "scan" },
+                    onHistory = { page = "history" },
+                    onStats = { page = "stats" },
+                    onLogout = {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            runCatching { api.logout() }
+                        }
+                        TokenStorage.clear(context)
+                        currentUser = null
+                        page = "home"
+                    }
+                )
+                "scan" -> ScanPage(api = api, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
+                "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
+                "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
+                else -> CenterMessage("Connecting to TMDealer…")
             }
         }
     }
 }
 
 @Composable
-private fun LandingPage(onSignIn: () -> Unit, onGetStarted: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-    ) {
+private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    modifier = Modifier.size(42.dp).background(Blue, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("TM", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                }
-                Text("TMDealer", color = Navy, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-            }
+            Brand()
             TextButton(onClick = onSignIn) { Text("Sign In", fontWeight = FontWeight.Bold) }
         }
-
-        Box(
-            modifier = Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color(0xFFEAF1FF), Pale)))
-                .padding(horizontal = 24.dp, vertical = 38.dp),
-            contentAlignment = Alignment.Center
+        Column(
+            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFEAF1FF), Pale)))
+                .padding(horizontal = 24.dp, vertical = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Surface(color = Color(0xFFDCE8FF), shape = RoundedCornerShape(50)) {
-                    Text("PRODUCT IDENTIFICATION PLATFORM", color = Blue, fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-                Text("Trust Every Product", color = Navy, fontSize = 34.sp, lineHeight = 40.sp,
-                    fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                Text("Verify with TMDealer", color = Blue, fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(
-                    "Identify products, verify authenticity and connect manufacturers with customers through one simple platform.",
-                    color = Color(0xFF52627A), fontSize = 15.sp, lineHeight = 23.sp,
-                    textAlign = TextAlign.Center
-                )
-                Button(onClick = onGetStarted, shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)) {
-                    Text("Get Started", fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(150.dp)
-                        .background(Brush.linearGradient(listOf(Navy, Blue)), RoundedCornerShape(24.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = null,
-                            tint = Color.White, modifier = Modifier.size(64.dp))
-                        Text("Scan • Verify • Trust", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Product information at your fingertips", color = Color(0xFFDCE7FF), fontSize = 12.sp)
-                    }
+            Surface(color = Color(0xFFDCE8FF), shape = RoundedCornerShape(50)) {
+                Text("PRODUCT IDENTIFICATION PLATFORM", color = Blue, fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            }
+            Text("Trust Every Product", color = Navy, fontSize = 34.sp, lineHeight = 40.sp,
+                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Text("Verify with TMDealer", color = Blue, fontSize = 25.sp,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.",
+                color = Color(0xFF52627A), fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+            Button(onClick = onRegister, modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)) { Text("Create Account", fontWeight = FontWeight.Bold) }
+            OutlinedButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)) { Text("Sign In") }
+            Box(
+                Modifier.fillMaxWidth().height(150.dp).background(Brush.linearGradient(listOf(Navy, Blue)), RoundedCornerShape(24.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(60.dp))
+                    Text("Scan • Verify • Trust", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Product information at your fingertips", color = Color(0xFFDCE7FF), fontSize = 12.sp)
                 }
             }
         }
-
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("One platform. More confidence.", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            FeatureCard(Icons.Default.Verified, "QR Verification", "Scan a product code and access its verified information.")
-            FeatureCard(Icons.Default.Security, "Product Transparency", "Get clear product details and improve confidence before purchase.")
-            FeatureCard(Icons.Default.Factory, "For Manufacturers", "Manage products and QR identification codes in one place.")
+            FeatureCard("QR Verification", "Scan a product code and access its verified information.")
+            FeatureCard("Product Transparency", "Get clear product details and improve confidence before purchase.")
+            FeatureCard("For Manufacturers", "Manage product identification and connect with customers.")
         }
         Text("© TMDealer • Product Identification Platform", color = Color(0xFF7A8799),
             fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
@@ -129,40 +213,339 @@ private fun LandingPage(onSignIn: () -> Unit, onGetStarted: () -> Unit) {
 }
 
 @Composable
-private fun FeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, description: String) {
+private fun Brand() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(42.dp).background(Blue, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Text("TM", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+        }
+        Text("TMDealer", color = Navy, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+    }
+}
+
+@Composable
+private fun FeatureCard(title: String, description: String) {
     Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(46.dp).background(Color(0xFFEAF0FF), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = Blue)
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = Navy, fontWeight = FontWeight.Bold)
+            Text(description, color = Color(0xFF64748B), fontSize = 13.sp, lineHeight = 19.sp)
+        }
+    }
+}
+
+@Composable
+private fun LoginPage(api: TmDealerApi, onBack: () -> Unit, onRegister: () -> Unit, onSuccess: (UserDto) -> Unit) {
+    var login by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    AuthFrame(title = "Welcome back", subtitle = "Sign in to your TMDealer account", onBack = onBack) {
+        OutlinedTextField(login, { login = it; error = null }, label = { Text("Email or username") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+        OutlinedTextField(password, { password = it; error = null }, label = { Text("Password") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            shape = RoundedCornerShape(14.dp))
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+        Button(
+            onClick = {
+                if (login.isBlank() || password.isBlank()) {
+                    error = "Enter your email/username and password."
+                } else {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            val result = api.login(LoginRequest(login.trim(), password))
+                            if (!result.success || result.access_token.isNullOrBlank() || result.user == null) {
+                                error = result.message ?: "Login failed."
+                            } else {
+                                TokenStorage.save(context, result.access_token)
+                                onSuccess(result.user)
+                            }
+                        } catch (e: Exception) {
+                            error = readableError(e)
+                        } finally { busy = false }
+                    }
+                }
+            },
+            enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            else Text("Sign In", fontWeight = FontWeight.Bold)
+        }
+        TextButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) { Text("Don't have an account? Create one") }
+    }
+}
+
+@Composable
+private fun RegisterPage(api: TmDealerApi, onBack: () -> Unit, onRegistered: (String) -> Unit) {
+    var fullName by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    AuthFrame(title = "Create account", subtitle = "Register your TMDealer account", onBack = onBack) {
+        OutlinedTextField(fullName, { fullName = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(username, { username = it }, label = { Text("Username") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+        OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+        OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 12 characters)") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(confirm, { confirm = it }, label = { Text("Confirm password") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+        Button(onClick = {
+            error = when {
+                listOf(fullName, username, email, phone, password, confirm).any { it.isBlank() } -> "Please complete all fields."
+                !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Enter a valid email address."
+                password.length < 12 -> "Password must contain at least 12 characters."
+                password != confirm -> "Passwords do not match."
+                else -> null
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (error == null) {
+                busy = true
+                scope.launch {
+                    try {
+                        val result = api.register(RegisterRequest(fullName.trim(), username.trim(), email.trim(), phone.trim(), password, confirm))
+                        if (result.success) onRegistered(email.trim())
+                        else error = result.message ?: "Registration failed."
+                    } catch (e: Exception) { error = readableError(e) }
+                    finally { busy = false }
+                }
+            }
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            else Text("Create Account", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun VerifyPage(api: TmDealerApi, email: String, onBack: () -> Unit, onVerified: () -> Unit) {
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    AuthFrame(title = "Verify your email", subtitle = "Enter the six-digit code sent to $email", onBack = onBack) {
+        OutlinedTextField(code, { value -> code = value.filter(Char::isDigit).take(6) },
+            label = { Text("Verification code") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        message?.let { Text(it, color = if (isError) MaterialTheme.colorScheme.error else Color(0xFF16834A), fontSize = 13.sp) }
+        Button(onClick = {
+            if (code.length != 6) {
+                message = "Enter the complete six-digit code."
+                isError = true
+            } else {
+                busy = true
+                scope.launch {
+                    try {
+                        val result = api.verifyEmail(VerifyEmailRequest(email, code))
+                        if (result.success) onVerified()
+                        else { message = result.message ?: "Verification failed."; isError = true }
+                    } catch (e: Exception) { message = readableError(e); isError = true }
+                    finally { busy = false }
+                }
+            }
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            else Text("Verify Email")
+        }
+        OutlinedButton(onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    val result = api.resendVerification(ResendCodeRequest(email))
+                    message = result.message ?: if (result.success) "A new code has been sent." else "Could not resend the code."
+                    isError = !result.success
+                } catch (e: Exception) { message = readableError(e); isError = true }
+                finally { busy = false }
+            }
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Resend verification code") }
+    }
+}
+
+@Composable
+private fun AuthFrame(title: String, subtitle: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+        Spacer(Modifier.height(4.dp))
+        Text(title, color = Navy, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+        Text(subtitle, color = Color(0xFF64748B))
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+}
+
+@Composable
+private fun DashboardPage(
+    user: UserDto?,
+    manufacturer: Boolean,
+    onScan: () -> Unit,
+    onHistory: () -> Unit,
+    onStats: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Brand()
+            IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
+        }
+        Text(if (manufacturer) "Manufacturer Dashboard" else "Welcome to TMDealer",
+            color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+        Text(user?.full_name ?: user?.username ?: "TMDealer account", color = Color(0xFF64748B))
+        Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Person, null, tint = Blue, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(user?.email ?: "Signed in", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(if (manufacturer) "Manufacturer account" else "Customer account", color = Color(0xFF64748B), fontSize = 12.sp)
+                }
+            }
+        }
+        if (manufacturer) {
+            Text("Manage your product activity and review platform statistics.", color = Color(0xFF64748B))
+            DashboardAction(Icons.Default.Factory, "Manufacturer workspace", "Product and account tools", onStats)
+        } else {
+            Text("Scan a product QR code to check its information and authenticity.", color = Color(0xFF64748B))
+        }
+        DashboardAction(Icons.Default.QrCodeScanner, "Scan QR Code", "Verify a product", onScan)
+        DashboardAction(Icons.Default.History, "Scan History", "View your recent activity", onHistory)
+        DashboardAction(Icons.Default.BarChart, "Statistics", "Review account statistics", onStats)
+    }
+}
+
+@Composable
+private fun DashboardAction(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Blue, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
                 Text(title, color = Navy, fontWeight = FontWeight.Bold)
-                Text(description, color = Color(0xFF64748B), fontSize = 13.sp, lineHeight = 19.sp)
+                Text(subtitle, color = Color(0xFF64748B), fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
-private fun LoginPage(onBack: () -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(24.dp)) {
-        IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-        Spacer(Modifier.height(24.dp))
-        Text("Welcome back", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Sign in to your TMDealer account", color = Color(0xFF64748B), modifier = Modifier.padding(top = 8.dp, bottom = 28.dp))
-        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email or username") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
-        Spacer(Modifier.height(14.dp))
-        OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
-        Spacer(Modifier.height(22.dp))
-        Button(onClick = { }, modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp)) { Text("Sign In") }
-        Text("Login screen layout initialized. API authentication will be connected in the next implementation step.",
-            color = Color(0xFF7A8799), fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
+private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var hasPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
+    var result by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        hasPermission = it
+    }
+
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Text("Scan Product QR", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Point your camera at a TMDealer product QR code.", color = Color(0xFF64748B))
+        if (!hasPermission) {
+            Spacer(Modifier.weight(1f))
+            Text("Camera permission is required to scan product codes.", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Allow Camera")
+            }
+            Spacer(Modifier.weight(1f))
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black, RoundedCornerShape(18.dp))) {
+                if (scanning && !busy && result == null) QrCameraPreview { code ->
+                    if (!busy && result == null) {
+                        scanning = false
+                        busy = true
+                        scope.launch {
+                            try {
+                                val response = api.scan(ScanRequest(code))
+                                result = response.toString()
+                                if (response.get("success")?.asBoolean == false) error = response.get("message")?.asString ?: "Product not found."
+                            } catch (e: Exception) { error = readableError(e) }
+                            finally { busy = false }
+                        }
+                    }
+                }
+                if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            result?.let { raw ->
+                Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text("Server response", color = Navy, fontWeight = FontWeight.Bold)
+                        Text(raw, color = Color(0xFF52627A), fontSize = 12.sp)
+                    }
+                }
+                Button(onClick = { result = null; error = null; scanning = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Scan Another Product")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: () -> Unit) {
+    var data by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(title) {
+        try { data = loader().toString() }
+        catch (e: Exception) { error = readableError(e) }
+        finally { loading = false }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Text(title, color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        when {
+            loading -> CircularProgressIndicator()
+            error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
+            data != null -> Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Text(data!!, modifier = Modifier.padding(16.dp), color = Navy, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CenterMessage(message: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(message, color = Navy) }
+}
+
+private fun readableError(error: Exception): String {
+    if (error is HttpException) {
+        val body = error.response()?.errorBody()?.string()
+        if (!body.isNullOrBlank()) {
+            return runCatching {
+                com.google.gson.JsonParser.parseString(body).asJsonObject.get("message")?.asString
+            }.getOrNull() ?: "Server error (HTTP ${error.code()})."
+        }
+        return "Server error (HTTP ${error.code()})."
+    }
+    return error.localizedMessage ?: "Network error. Please try again."
 }
