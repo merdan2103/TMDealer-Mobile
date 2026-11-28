@@ -150,7 +150,7 @@ private fun TMDealerApp() {
                         page = "home"
                     }
                 )
-                "scan" -> ScanPage(api = api, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
+                "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
                 else -> CenterMessage("Connecting to TMDealer…")
@@ -306,7 +306,7 @@ private fun RegisterPage(api: TmDealerApi, onBack: () -> Unit, onRegistered: (St
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
         Button(onClick = {
             error = when {
-                listOf(fullName, username, email, phone, password, confirm).any { it.isBlank() } -> "Please complete all fields."
+                listOf(fullName, username, email, password, confirm).any { it.isBlank() } -> "Please complete all fields."
                 !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Enter a valid email address."
                 password.length < 12 -> "Password must contain at least 12 characters."
                 password != confirm -> "Passwords do not match."
@@ -316,7 +316,7 @@ private fun RegisterPage(api: TmDealerApi, onBack: () -> Unit, onRegistered: (St
                 busy = true
                 scope.launch {
                     try {
-                        val result = api.register(RegisterRequest(fullName.trim(), username.trim(), email.trim(), phone.trim(), password, confirm))
+                        val result = api.register(RegisterRequest(fullName.trim(), username.trim(), email.trim().lowercase(), phone.trim().ifBlank { null }, password, confirm))
                         if (result.success) onRegistered(email.trim())
                         else error = result.message ?: "Registration failed."
                     } catch (e: Exception) { error = readableError(e) }
@@ -445,12 +445,14 @@ private fun DashboardAction(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 @Composable
-private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
+private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<JsonObject?>(null) }
+    var scannedCode by remember { mutableStateOf("") }
+    var saleMessage by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
@@ -477,12 +479,13 @@ private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
                 if (scanning && !busy && result == null) QrCameraPreview { code ->
                     if (!busy && result == null) {
                         scanning = false
+                        scannedCode = code
                         busy = true
                         scope.launch {
                             try {
                                 val response = api.scan(ScanRequest(code))
-                                result = response.toString()
-                                if (response.get("success")?.asBoolean == false) error = response.get("message")?.asString ?: "Product not found."
+                                result = response
+                                if (response.get("success")?.asBoolean == false || response.get("found")?.asBoolean == false) error = response.get("message")?.asString ?: "Product not found."
                             } catch (e: Exception) { error = readableError(e) }
                             finally { busy = false }
                         }
@@ -491,14 +494,52 @@ private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
                 if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            result?.let { raw ->
+            result?.let { response ->
+                val product = response.getAsJsonObject("product")
                 Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text("Server response", color = Navy, fontWeight = FontWeight.Bold)
-                        Text(raw, color = Color(0xFF52627A), fontSize = 12.sp)
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (response.get("found")?.asBoolean == true) "Product verified" else "Verification result",
+                            color = Navy, fontWeight = FontWeight.Bold
+                        )
+                        if (product != null) {
+                            ProductField("Product", product.stringValue("product_name", "name"))
+                            ProductField("Model", product.stringValue("model"))
+                            ProductField("Manufacturer", product.stringValue("manufacturer_name"))
+                            ProductField("Category", product.stringValue("category_name"))
+                            ProductField("Country of origin", product.stringValue("country_of_origin"))
+                            ProductField("Description", product.stringValue("description"))
+                            ProductField("QR code", product.stringValue("code_value"))
+                            if (product.get("is_sold")?.asBoolean == true) {
+                                Text("SOLD", color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
+                                ProductField("Sold at", product.stringValue("sold_at"))
+                                ProductField("Sold by", product.stringValue("sold_by_name"))
+                            } else if (manufacturer) {
+                                Button(
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val sale = api.sell(ScanRequest(scannedCode))
+                                                saleMessage = sale.get("message")?.asString
+                                                    ?: if (sale.get("success")?.asBoolean == true) "Sale registered successfully." else "Sale could not be registered."
+                                                if (sale.get("success")?.asBoolean == true) product.addProperty("is_sold", true)
+                                            } catch (e: Exception) {
+                                                saleMessage = readableError(e)
+                                            } finally { busy = false }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Mark as sold") }
+                            }
+                        } else {
+                            Text(response.get("message")?.asString ?: "No product details returned.", color = Color(0xFF52627A))
+                        }
+                        saleMessage?.let { Text(it, color = Blue, fontSize = 13.sp) }
                     }
                 }
-                Button(onClick = { result = null; error = null; scanning = true }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { result = null; error = null; saleMessage = null; scanning = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Scan Another Product")
                 }
             }
@@ -548,4 +589,26 @@ private fun readableError(error: Exception): String {
         return "Server error (HTTP ${error.code()})."
     }
     return error.localizedMessage ?: "Network error. Please try again."
+}
+
+
+private fun JsonObject.stringValue(vararg keys: String): String? {
+    for (key in keys) {
+        val value = get(key)
+        if (value != null && !value.isJsonNull) {
+            val text = runCatching { value.asString }.getOrNull()
+            if (!text.isNullOrBlank()) return text
+        }
+    }
+    return null
+}
+
+@Composable
+private fun ProductField(label: String, value: String?) {
+    if (!value.isNullOrBlank()) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, color = Color(0xFF64748B), fontSize = 11.sp)
+            Text(value, color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+    }
 }
