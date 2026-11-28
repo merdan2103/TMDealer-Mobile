@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.gson.JsonObject
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -109,12 +110,17 @@ object ApiClient {
 
     fun create(context: Context): TmDealerApi {
         val client = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(Interceptor { chain ->
                 val request = chain.request().newBuilder().apply {
                     TokenStorage.get(context)?.let { header("Authorization", "Bearer $it") }
                     header("Accept", "application/json")
                 }.build()
-                chain.proceed(request)
+                val response = chain.proceed(request)
+                if (response.code == 401) TokenStorage.clear(context)
+                response
             })
             .build()
 
