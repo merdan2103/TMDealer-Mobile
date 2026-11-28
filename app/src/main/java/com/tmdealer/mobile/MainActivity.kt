@@ -431,29 +431,12 @@ private fun LandingPage(
                 color = Color(0xFF64748B), fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
             Surface(color = Color.White, shape = RoundedCornerShape(24.dp), shadowElevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()) {
-                val context = LocalContext.current
-                val heroBitmap = remember {
-                    runCatching {
-                        context.assets.open("product_verification_hero.jpg").use { input ->
-                            BitmapFactory.decodeStream(input)?.asImageBitmap()
-                        }
-                    }.getOrNull()
-                }
-                if (heroBitmap != null) {
-                    Image(
-                        bitmap = heroBitmap,
-                        contentDescription = "A smartphone scanning the QR code on a product box, with verified product details",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(230.dp)
-                    )
-                } else {
-                    Box(
-                        Modifier.fillMaxWidth().height(230.dp).background(Color(0xFFEAF1FB)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Scan • Verify • Trust", color = Navy, fontWeight = FontWeight.Bold)
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.product_verification_hero),
+                    contentDescription = "A smartphone scanning the QR code on a product box, with verified product details",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(230.dp)
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Verified, null, tint = Color(0xFF0D9B83), modifier = Modifier.size(20.dp))
