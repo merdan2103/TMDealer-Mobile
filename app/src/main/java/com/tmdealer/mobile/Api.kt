@@ -45,7 +45,7 @@ data class RegisterRequest(
     val full_name: String,
     val username: String,
     val email: String,
-    val phone: String,
+    val phone: String?,
     val password: String,
     val confirm_password: String
 )
@@ -81,6 +81,9 @@ interface TmDealerApi {
 
     @GET("api/v1/statistics")
     suspend fun statistics(): JsonObject
+
+    @POST("api/v1/sell")
+    suspend fun sell(@Body request: ScanRequest): JsonObject
 }
 
 object TokenStorage {
