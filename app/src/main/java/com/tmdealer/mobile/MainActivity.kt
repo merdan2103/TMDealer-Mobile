@@ -639,8 +639,22 @@ private fun AccountPage(
 
     fun applySnapshot(response: JsonObject) {
         accountData = response
-        if (response.has("application")) application = response.getAsJsonObject("application")
-        val profile = response.getAsJsonObject("user")
+        // The API returns application: null for regular users who have
+        // not submitted a manufacturer application. Gson's getAsJsonObject()
+        // throws when that JSON value is JsonNull, so guard the value itself.
+        val applicationValue = response.get("application")
+        application = if (applicationValue != null && applicationValue.isJsonObject) {
+            applicationValue.asJsonObject
+        } else {
+            null
+        }
+
+        val userValue = response.get("user")
+        val profile = if (userValue != null && userValue.isJsonObject) {
+            userValue.asJsonObject
+        } else {
+            null
+        }
         if (profile != null) {
             val updated = profile.toUserDto()
             onUserUpdated(updated)
