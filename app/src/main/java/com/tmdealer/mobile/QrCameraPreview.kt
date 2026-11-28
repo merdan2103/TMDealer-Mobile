@@ -53,7 +53,8 @@ fun QrCameraPreview(onCodeDetected: (String) -> Unit) {
                             val raw = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
                             if (raw != null && delivered.compareAndSet(false, true)) {
                                 val uri = runCatching { Uri.parse(raw) }.getOrNull()
-                                val code = if (uri?.host.equals("tmdealer.nstruebel.com", true) && uri?.pathSegments?.size == 2 && uri.pathSegments[0] == "verify") uri.pathSegments[1] else raw.trim()
+                                val segments = uri?.pathSegments ?: emptyList()
+                                val code = if (uri?.host.equals("tmdealer.nstruebel.com", true) && segments.size == 2 && segments[0] == "verify") segments[1] else raw.trim()
                                 onCodeDetected(code)
                             }
                         }
