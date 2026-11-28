@@ -104,7 +104,7 @@ private val appTranslations = mapOf(
     "Create account" to listOf("Create account", "Создать аккаунт", "Hasap döretmek"),
     "Register your TMDealer account" to listOf("Register your TMDealer account", "Зарегистрируйте аккаунт TMDealer", "TMDealer hasabyňyzy bellige alyň"),
     "Verify your email" to listOf("Verify your email", "Подтвердите email", "Email-iňizi tassyklaň"),
-    "Enter the six-digit code sent to $email" to listOf("Enter the six-digit code sent to $email", "Введите шестизначный код, отправленный на $email", "$email salgysyna iberilen alty belgili kody giriziň"),
+    "Enter the six-digit code sent to {email}" to listOf("Enter the six-digit code sent to {email}", "Введите шестизначный код, отправленный на {email}", "{email} salgysyna iberilen alty belgili kody giriziň"),
     "QR verification" to listOf("QR verification", "Проверка QR-кода", "QR barlagy"),
     "Product details" to listOf("Product details", "Информация о товаре", "Önüm maglumatlary"),
     "Manufacturer link" to listOf("Manufacturer link", "Связь с производителем", "Öndüriji bilen baglanyşyk"),
@@ -123,7 +123,7 @@ private val appTranslations = mapOf(
     "Create account" to listOf("Create account", "Создать аккаунт", "Hasap döretmek"),
     "Register your TMDealer account" to listOf("Register your TMDealer account", "Зарегистрируйте аккаунт TMDealer", "TMDealer hasabyňyzy bellige alyň"),
     "Verify your email" to listOf("Verify your email", "Подтвердите email", "Email-iňizi tassyklaň"),
-    "Enter the six-digit code sent to $email" to listOf("Enter the six-digit code sent to $email", "Введите шестизначный код, отправленный на $email", "$email salgysyna iberilen alty belgili kody giriziň"),
+    "Enter the six-digit code sent to {email}" to listOf("Enter the six-digit code sent to {email}", "Введите шестизначный код, отправленный на {email}", "{email} salgysyna iberilen alty belgili kody giriziň"),
     "QR verification" to listOf("QR verification", "Проверка QR-кода", "QR barlagy"),
     "Product details" to listOf("Product details", "Информация о товаре", "Önüm maglumatlary"),
     "Manufacturer link" to listOf("Manufacturer link", "Связь с производителем", "Öndüriji bilen baglanyşyk"),
@@ -550,7 +550,7 @@ private fun VerifyPage(api: TmDealerApi, email: String, onBack: () -> Unit, onVe
     var isError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    AuthFrame(title = tr("Verify your email"), subtitle = tr("Enter the six-digit code sent to $email"), onBack = onBack) {
+    AuthFrame(title = tr("Verify your email"), subtitle = tr("Enter the six-digit code sent to {email}").replace("{email}", email), onBack = onBack) {
         OutlinedTextField(code, { value -> code = value.filter(Char::isDigit).take(6) },
             label = { Text(tr("Verification code")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
