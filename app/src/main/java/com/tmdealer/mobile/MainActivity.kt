@@ -434,8 +434,8 @@ private fun LandingPage(
                 Image(
                     painter = painterResource(id = R.drawable.product_verification_hero),
                     contentDescription = "A smartphone scanning the QR code on a product box, with verified product details",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(230.dp)
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
