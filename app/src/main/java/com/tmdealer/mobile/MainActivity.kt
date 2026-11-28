@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -446,12 +447,20 @@ private fun LandingPage(
             }
             Surface(color = Color.White, shape = RoundedCornerShape(24.dp), shadowElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()) {
-                Image(
-                    painter = painterResource(id = R.drawable.product_verification_hero),
-                    contentDescription = "A smartphone scanning the QR code on a product box, with verified product details",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(220.dp)
-                )
+                val context = LocalContext.current
+                val heroBitmap = remember {
+                    context.assets.open("product_verification_hero.jpg").use { input ->
+                        BitmapFactory.decodeStream(input)?.asImageBitmap()
+                    }
+                }
+                heroBitmap?.let { bitmap ->
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "A smartphone scanning the QR code on a product box, with verified product details",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(220.dp)
+                    )
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 LandingFeatureCard(Icons.Default.QrCodeScanner, tr("QR Verification"),
