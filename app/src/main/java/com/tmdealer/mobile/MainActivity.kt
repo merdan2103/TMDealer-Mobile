@@ -55,9 +55,29 @@ class MainActivity : ComponentActivity() {
 private fun TMDealerApp() {
     val context = LocalContext.current
     val api = remember { ApiClient.create(context) }
-    var page by remember { mutableStateOf(if (TokenStorage.get(context) == null) "home" else "checking") }
+    val navStack = remember {
+        mutableStateListOf(if (TokenStorage.get(context) == null) "home" else "checking")
+    }
+    val page = navStack.last()
     var currentUser by remember { mutableStateOf<UserDto?>(null) }
     var pendingEmail by remember { mutableStateOf("") }
+
+    fun navigate(destination: String) { navStack.add(destination) }
+    fun replacePage(destination: String) { navStack[navStack.lastIndex] = destination }
+    fun goBack() {
+        if (navStack.size > 1) navStack.removeAt(navStack.lastIndex)
+    }
+    fun logout() {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { api.logout() }
+        }
+        TokenStorage.clear(context)
+        currentUser = null
+        navStack.clear()
+        navStack.add("home")
+    }
+
+    BackHandler(enabled = navStack.size > 1) { goBack() }
 
     LaunchedEffect(page) {
         if (page == "checking") {
@@ -74,10 +94,10 @@ private fun TMDealerApp() {
                     role = role,
                     status = userJson?.get("status")?.asString
                 )
-                page = if (role.equals("manufacturer", true)) "manufacturer" else "user"
+                replacePage(if (role.equals("manufacturer", true)) "manufacturer" else "user")
             } catch (_: Exception) {
                 TokenStorage.clear(context)
-                page = "home"
+                replacePage("home")
             }
         }
     }
@@ -90,69 +110,45 @@ private fun TMDealerApp() {
             surface = Color.White
         )
     ) {
-        Surface(Modifier.fillMaxSize(), color = Pale) {
+        Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = Pale) {
             when (page) {
-                "home" -> LandingPage(
-                    onSignIn = { page = "login" },
-                    onRegister = { page = "register" }
-                )
+                "home" -> LandingPage(onSignIn = { navigate("login") }, onRegister = { navigate("register") })
                 "login" -> LoginPage(
-                    api = api,
-                    onBack = { page = "home" },
-                    onRegister = { page = "register" },
+                    api = api, onBack = { goBack() }, onRegister = { navigate("register") },
                     onSuccess = { user ->
-                        TokenStorage.get(context)
                         currentUser = user
-                        page = if (user.role.equals("manufacturer", true)) "manufacturer" else "user"
+                        replacePage(if (user.role.equals("manufacturer", true)) "manufacturer" else "user")
                     }
                 )
                 "register" -> RegisterPage(
-                    api = api,
-                    onBack = { page = "home" },
-                    onRegistered = { email ->
-                        pendingEmail = email
-                        page = "verify"
-                    }
+                    api = api, onBack = { goBack() },
+                    onRegistered = { email -> pendingEmail = email; navigate("verify") }
                 )
                 "verify" -> VerifyPage(
-                    api = api,
-                    email = pendingEmail,
-                    onBack = { page = "register" },
-                    onVerified = { page = "login" }
+                    api = api, email = pendingEmail, onBack = { goBack() },
+                    onVerified = { replacePage("login") }
                 )
                 "user" -> DashboardPage(
-                    user = currentUser,
-                    manufacturer = false,
-                    onScan = { page = "scan" },
-                    onHistory = { page = "history" },
-                    onStats = { page = "stats" },
-                    onLogout = {
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                            runCatching { api.logout() }
-                        }
-                        TokenStorage.clear(context)
-                        currentUser = null
-                        page = "home"
-                    }
+                    user = currentUser, manufacturer = false,
+                    onScan = { navigate("scan") }, onHistory = { navigate("history") },
+                    onStats = { navigate("stats") }, onSettings = { navigate("account") },
+                    onLogout = { logout() }
                 )
                 "manufacturer" -> DashboardPage(
-                    user = currentUser,
-                    manufacturer = true,
-                    onScan = { page = "scan" },
-                    onHistory = { page = "history" },
-                    onStats = { page = "stats" },
-                    onLogout = {
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                            runCatching { api.logout() }
-                        }
-                        TokenStorage.clear(context)
-                        currentUser = null
-                        page = "home"
-                    }
+                    user = currentUser, manufacturer = true,
+                    onScan = { navigate("scan") }, onHistory = { navigate("history") },
+                    onStats = { navigate("stats") }, onSettings = { navigate("account") },
+                    onLogout = { logout() }
                 )
-                "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
-                "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
-                "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { page = if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user" })
+                "account" -> AccountPage(user = currentUser, onBack = { goBack() },
+                    onChangePassword = { navigate("password") },
+                    onApplyManufacturer = { navigate("manufacturer-application") },
+                    onLogout = { logout() })
+                "password" -> PasswordResetPage(api = api, email = currentUser?.email.orEmpty(), onBack = { goBack() })
+                "manufacturer-application" -> ManufacturerApplicationPage(onBack = { goBack() })
+                "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
+                "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
+                "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
             }
         }
@@ -163,52 +159,82 @@ private fun TMDealerApp() {
 private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(
-            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Brand()
-            TextButton(onClick = onSignIn) { Text("Sign In", fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onSignIn) { Text("Sign In", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         }
         Column(
-            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFEAF1FF), Pale)))
-                .padding(horizontal = 24.dp, vertical = 34.dp),
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xFFE3EDFF), Color(0xFFF4F7FC))))
+                .padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
-            Surface(color = Color(0xFFDCE8FF), shape = RoundedCornerShape(50)) {
+            Surface(color = Color(0xFFD5E4FF), shape = RoundedCornerShape(50)) {
                 Text("PRODUCT IDENTIFICATION PLATFORM", color = Blue, fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp))
             }
-            Text("Trust Every Product", color = Navy, fontSize = 34.sp, lineHeight = 40.sp,
+            Text("Trust Every Product", color = Navy, fontSize = 33.sp, lineHeight = 39.sp,
                 fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-            Text("Verify with TMDealer", color = Blue, fontSize = 25.sp,
+            Text("Verify with TMDealer", color = Blue, fontSize = 24.sp,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.",
                 color = Color(0xFF52627A), fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
-            Button(onClick = onRegister, modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp)) { Text("Create Account", fontWeight = FontWeight.Bold) }
-            OutlinedButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp)) { Text("Sign In") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onRegister, modifier = Modifier.weight(1f).height(54.dp),
+                    shape = RoundedCornerShape(14.dp)) { Text("Create Account", fontWeight = FontWeight.Bold) }
+                OutlinedButton(onClick = onSignIn, modifier = Modifier.weight(1f).height(54.dp),
+                    shape = RoundedCornerShape(14.dp)) { Text("Sign In", fontWeight = FontWeight.Bold) }
+            }
             Box(
-                Modifier.fillMaxWidth().height(150.dp).background(Brush.linearGradient(listOf(Navy, Blue)), RoundedCornerShape(24.dp)),
+                Modifier.fillMaxWidth().height(178.dp)
+                    .background(Brush.linearGradient(listOf(Color(0xFF102A56), Color(0xFF155EEF), Color(0xFF3995FF))), RoundedCornerShape(26.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(60.dp))
-                    Text("Scan • Verify • Trust", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Product information at your fingertips", color = Color(0xFFDCE7FF), fontSize = 12.sp)
+                    Icon(Icons.Default.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(58.dp))
+                    Text("Scan • Verify • Trust", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Product information at your fingertips", color = Color(0xFFE1ECFF), fontSize = 13.sp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TrustChip("QR verification", Modifier.weight(1f))
+                TrustChip("Product details", Modifier.weight(1f))
+                TrustChip("Manufacturer link", Modifier.weight(1f))
+            }
+        }
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Text("One platform. More confidence.", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            FeatureCard("QR Verification", "Scan a product code and access its verified information.")
+            FeatureCard("Product Transparency", "Review product details, origin and manufacturer information before purchase.")
+            FeatureCard("For Manufacturers", "Connect your products with customers through unique product identification.")
+            Surface(
+                color = Color(0xFFE8F0FF), shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Verified, null, tint = Blue, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Confidence starts with verification", color = Navy, fontWeight = FontWeight.Bold)
+                        Text("Use TMDealer to check product identity with a QR scan.", color = Color(0xFF52627A), fontSize = 12.sp)
+                    }
                 }
             }
         }
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("One platform. More confidence.", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            FeatureCard("QR Verification", "Scan a product code and access its verified information.")
-            FeatureCard("Product Transparency", "Get clear product details and improve confidence before purchase.")
-            FeatureCard("For Manufacturers", "Manage product identification and connect with customers.")
-        }
         Text("© TMDealer • Product Identification Platform", color = Color(0xFF7A8799),
             fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun TrustChip(label: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = Color.White.copy(alpha = 0.82f), shape = RoundedCornerShape(12.dp)) {
+        Text(label, color = Navy, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 5.dp, vertical = 9.dp))
     }
 }
 
