@@ -138,10 +138,14 @@ private fun TMDealerApp() {
                 "manufacturer" -> DashboardPage(
                     user = currentUser, manufacturer = true,
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
-                    onStats = { navigate("stats") }, onSettings = { navigate("account") },
+                    onStats = { navigate("stats") }, onWorkspace = { navigate("workspace") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
                 "account" -> AccountPage(api = api, user = currentUser, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
+                "workspace" -> ManufacturerWorkspacePage(
+                    onScan = { navigate("scan") }, onHistory = { navigate("history") },
+                    onStats = { navigate("stats") }, onBack = { goBack() }
+                )
                 "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
@@ -492,7 +496,7 @@ private fun AccountPage(
                     messageError = true
                 }
             } catch (e: Exception) {
-                message = readableError(e)
+                message = accountReadableError(e)
                 messageError = true
             } finally { busy = false }
         }
@@ -500,7 +504,7 @@ private fun AccountPage(
 
     LaunchedEffect(Unit) {
         try { applySnapshot(api.account()) }
-        catch (e: Exception) { error = readableError(e) }
+        catch (e: Exception) { error = accountReadableError(e) }
         finally { loading = false }
     }
 
@@ -519,7 +523,7 @@ private fun AccountPage(
                 loading = true
                 scope.launch {
                     try { applySnapshot(api.account()); error = null }
-                    catch (e: Exception) { error = readableError(e) }
+                    catch (e: Exception) { error = accountReadableError(e) }
                     finally { loading = false }
                 }
             }) { Text("Retry") }
@@ -658,6 +662,7 @@ private fun DashboardPage(
     onScan: () -> Unit,
     onHistory: () -> Unit,
     onStats: () -> Unit,
+    onWorkspace: () -> Unit = onStats,
     onSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -685,13 +690,41 @@ private fun DashboardPage(
         }
         if (manufacturer) {
             Text("Manage your product activity and review platform statistics.", color = Color(0xFF64748B))
-            DashboardAction(Icons.Default.Factory, "Manufacturer workspace", "Product and account tools", onStats)
+            DashboardAction(Icons.Default.Factory, "Manufacturer workspace", "Product and account tools", onWorkspace)
         } else {
             Text("Scan a product QR code to check its information and authenticity.", color = Color(0xFF64748B))
         }
         DashboardAction(Icons.Default.QrCodeScanner, "Scan QR Code", "Verify a product", onScan)
         DashboardAction(Icons.Default.History, "Scan History", "View your recent activity", onHistory)
         DashboardAction(Icons.Default.BarChart, "Statistics", "Review account statistics", onStats)
+    }
+}
+
+@Composable
+private fun ManufacturerWorkspacePage(
+    onScan: () -> Unit,
+    onHistory: () -> Unit,
+    onStats: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Text("Manufacturer Workspace", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Manage product verification and sales activity from one place.",
+            color = Color(0xFF64748B), fontSize = 15.sp)
+        DashboardAction(Icons.Default.QrCodeScanner, "Verify / Register a Sale",
+            "Scan a product QR code and register its sale when eligible", onScan)
+        DashboardAction(Icons.Default.History, "Product Activity",
+            "Review recent product scans and verification results", onHistory)
+        DashboardAction(Icons.Default.BarChart, "Performance Statistics",
+            "Review your account activity and platform statistics", onStats)
+        Surface(color = Color(0xFFE8F0FF), shape = RoundedCornerShape(16.dp)) {
+            Text("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints.",
+                color = Navy, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp))
+        }
     }
 }
 
@@ -896,6 +929,16 @@ private fun DataMetric(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun CenterMessage(message: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(message, color = Navy) }
+}
+
+private fun accountReadableError(error: Exception): String {
+    if (error is com.google.gson.JsonSyntaxException ||
+        error.message.orEmpty().contains("malformed JSON", ignoreCase = true) ||
+        error.message.orEmpty().contains("JsonReader", ignoreCase = true)
+    ) {
+        return "The Account API returned a non-JSON response. The account.php endpoint or its Nginx route may not be installed on the TMDealer server yet. Please deploy server-api/README.md instructions."
+    }
+    return readableError(error)
 }
 
 private fun readableError(error: Exception): String {
