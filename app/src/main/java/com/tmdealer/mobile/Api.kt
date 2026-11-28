@@ -145,9 +145,7 @@ object ApiClient {
                     TokenStorage.get(context)?.let { header("Authorization", "Bearer $it") }
                     header("Accept", "application/json")
                 }.build()
-                val response = chain.proceed(request)
-                if (response.code == 401) TokenStorage.clear(context)
-                response
+                chain.proceed(request)
             })
             .build()
 
