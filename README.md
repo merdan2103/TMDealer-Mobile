@@ -1,20 +1,28 @@
 # TMDealer Mobile
 
-Native Android application for the TMDealer product identification platform.
+Native Android client for the TMDealer product identification platform.
 
-## Current implementation
+## Android features
 
-- Welcome screen with sign-in and registration entry points
-- Login against the production TMDealer API
-- Registration with required-field, email, password-length and confirmation validation
+- Branded TMDealer QR launcher icon and splash/system theme
+- Welcome screen with Sign In and Create Account actions
+- Login and registration using the existing TMDealer API
 - Six-digit email verification and resend-verification flow
-- Bearer-token session handling and automatic local token clearing after HTTP 401
+- Bearer-token session handling
 - Role-aware User and Manufacturer dashboards
-- Camera QR scanning using CameraX and Google ML Kit
-- Product verification through the existing scan API
-- Manufacturer sale registration through the existing sell API
+- QR scanning with CameraX and Google ML Kit
+- Product verification and product details
+- Manufacturer sale registration
 - Scan history and account statistics
-- English UI labels; multilingual content can be expanded in subsequent iterations
+- Account page matching the TMDealer website:
+  - Profile details and profile update (full name and phone)
+  - Change password (current password + new password confirmation; 12-character minimum)
+  - Change email with six-digit verification
+  - Manufacturer application with the same company fields and required/optional rules as the website
+  - Pending, approved and rejected application states, including resubmission after rejection
+- System Back navigation returns to the previous screen
+- Safe drawing insets keep the UI clear of Android status and navigation bars
+- Updated, more informative landing page
 
 ## Android stack
 
@@ -28,12 +36,12 @@ Native Android application for the TMDealer product identification platform.
 
 Base URL: https://tmdealer.nstruebel.com/
 
-The Android app calls the existing `/api/v1/` endpoints. No separate mobile backend or database is introduced.
+The mobile client uses the existing `/api/v1/` API and the additional account endpoint described in [server-api/README.md](server-api/README.md).
+
+## Server deployment required
+
+The Android repository does not automatically deploy PHP files to the VPS. Before testing account settings or Manufacturer sign-in, deploy the four PHP files in `server-api/` and add the documented Nginx route for `/api/v1/account`. Back up the existing server files and run PHP syntax checks before replacing them.
 
 ## Build
 
 Push to `main` or run the **Android CI** workflow manually. The debug APK is published as a workflow artifact.
-
-## Important backend note
-
-The Android client expects the login endpoint to issue tokens for both `user` and `manufacturer` roles. The production login handler previously returned an authorization error for roles other than `user`; that server-side role check must be updated before manufacturer accounts can sign in. The Android repository does not contain the PHP backend.
