@@ -474,7 +474,6 @@ private fun LandingPage(
                 LandingFeatureCard(Icons.Default.Person, tr("Easy to Use"),
                     tr("Everything in one app"), Color(0xFFE18A25), Modifier.weight(1f))
             }
-        }
         Text(tr("© TMDealer • Product Identification Platform"), color = Color(0xFF718096),
             fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             textAlign = TextAlign.Center)
