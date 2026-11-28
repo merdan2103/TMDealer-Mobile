@@ -414,54 +414,54 @@ private fun LandingPage(
         }
 
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(color = Color.White, shape = RoundedCornerShape(28.dp), shadowElevation = 5.dp,
-                modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.background(Brush.linearGradient(listOf(Color(0xFF123D8D), Color(0xFF1267E8), Color(0xFF16A6A0))))
-                        .padding(horizontal = 21.dp, vertical = 25.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(13.dp)
-                ) {
-                    Surface(color = Color.White.copy(alpha = 0.17f), shape = RoundedCornerShape(50)) {
-                        Text("PRODUCT IDENTIFICATION PLATFORM", color = Color.White, fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                    }
-                    Text(tr("Trust Every Product"), color = Color.White, fontSize = 30.sp,
-                        lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                    Text(tr("Verify with TMDealer"), color = Color(0xFFD9FFF4), fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text(tr("Identify products, verify authenticity and connect manufacturers with customers through one simple platform."),
-                        color = Color.White, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Verified, null, tint = Color(0xFF9BFFD7), modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text("SCAN  •  VERIFY  •  TRUST", color = Color.White,
-                            fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
-                    }
-                }
+            Surface(color = Color(0xFFE5EEFF), shape = RoundedCornerShape(50)) {
+                Text("PRODUCT IDENTIFICATION PLATFORM", color = Color(0xFF155EEF), fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
             }
-            Surface(color = Color.White, shape = RoundedCornerShape(24.dp), shadowElevation = 4.dp,
+            Text(tr("Trust Every Product"), color = Navy, fontSize = 30.sp,
+                lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Text(tr("Verify with TMDealer"), color = Blue, fontSize = 22.sp,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(tr("Identify products, verify authenticity and connect manufacturers with customers through one simple platform."),
+                color = Color(0xFF64748B), fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+            Surface(color = Color.White, shape = RoundedCornerShape(24.dp), shadowElevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()) {
                 val context = LocalContext.current
                 val heroBitmap = remember {
-                    context.assets.open("product_verification_hero.jpg").use { input ->
-                        BitmapFactory.decodeStream(input)?.asImageBitmap()
-                    }
+                    runCatching {
+                        context.assets.open("product_verification_hero.jpg").use { input ->
+                            BitmapFactory.decodeStream(input)?.asImageBitmap()
+                        }
+                    }.getOrNull()
                 }
-                heroBitmap?.let { bitmap ->
+                if (heroBitmap != null) {
                     Image(
-                        bitmap = bitmap,
+                        bitmap = heroBitmap,
                         contentDescription = "A smartphone scanning the QR code on a product box, with verified product details",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(220.dp)
+                        modifier = Modifier.fillMaxWidth().height(230.dp)
                     )
+                } else {
+                    Box(
+                        Modifier.fillMaxWidth().height(230.dp).background(Color(0xFFEAF1FB)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Scan • Verify • Trust", color = Navy, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Verified, null, tint = Color(0xFF0D9B83), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("SCAN  •  VERIFY  •  TRUST", color = Navy,
+                    fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+            }
+        }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 LandingFeatureCard(Icons.Default.QrCodeScanner, tr("QR Verification"),
                     tr("Verify products instantly"), Color(0xFF155EEF), Modifier.weight(1f))
