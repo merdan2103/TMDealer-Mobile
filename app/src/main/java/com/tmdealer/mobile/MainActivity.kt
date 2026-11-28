@@ -41,6 +41,87 @@ import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
+private val LocalAppLanguage = androidx.compose.runtime.staticCompositionLocalOf { "en" }
+
+private val appTranslations = mapOf(
+    "Sign In" to listOf("Sign In", "Войти", "Giriş"),
+    "Create Account" to listOf("Create Account", "Создать аккаунт", "Hasap döretmek"),
+    "My Account" to listOf("My Account", "Мой аккаунт", "Meniň hasabym"),
+    "Manage your TMDealer profile and account settings." to listOf("Manage your TMDealer profile and account settings.", "Управление профилем и настройками TMDealer.", "TMDealer profiliňizi we sazlamalaryňyzy dolandyryň."),
+    "Retry" to listOf("Retry", "Повторить", "Gaýtadan synanyş"),
+    "Profile" to listOf("Profile", "Профиль", "Profil"),
+    "Full name" to listOf("Full name", "Полное имя", "Doly ady"),
+    "Username" to listOf("Username", "Имя пользователя", "Ulanyjy ady"),
+    "Email address" to listOf("Email address", "Адрес электронной почты", "Email salgysy"),
+    "Phone" to listOf("Phone", "Телефон", "Telefon"),
+    "Save profile" to listOf("Save profile", "Сохранить профиль", "Profili ýatda sakla"),
+    "Change password" to listOf("Change password", "Изменить пароль", "Açar sözi üýtget"),
+    "Current password" to listOf("Current password", "Текущий пароль", "Häzirki açar söz"),
+    "New password (minimum 12 characters)" to listOf("New password (minimum 12 characters)", "Новый пароль (не менее 12 символов)", "Täze açar söz (iň az 12 harp)"),
+    "Confirm new password" to listOf("Confirm new password", "Подтвердите новый пароль", "Täze açar sözi tassyklaň"),
+    "Change email address" to listOf("Change email address", "Изменить email", "Email salgysyny üýtget"),
+    "New email address" to listOf("New email address", "Новый email", "Täze email salgysy"),
+    "Send verification code" to listOf("Send verification code", "Отправить код подтверждения", "Tassyklaýyş koduny iber"),
+    "Email verification code" to listOf("Email verification code", "Код подтверждения email", "Email tassyklaýyş kody"),
+    "Confirm email change" to listOf("Confirm email change", "Подтвердить смену email", "Email üýtgetmesini tassykla"),
+    "Manufacturer application" to listOf("Manufacturer application", "Заявка производителя", "Öndüriji arzasy"),
+    "Your application is under review." to listOf("Your application is under review.", "Ваша заявка рассматривается.", "Arzaňyza seredilýär."),
+    "Your manufacturer application has been approved." to listOf("Your manufacturer application has been approved.", "Ваша заявка производителя одобрена.", "Öndüriji hökmünde arzanyňyz tassyklandy."),
+    "Your application was rejected." to listOf("Your application was rejected.", "Ваша заявка отклонена.", "Arzaňyz ret edildi."),
+    "Company details" to listOf("Company details", "Данные компании", "Kompaniýa maglumatlary"),
+    "Company name *" to listOf("Company name *", "Название компании *", "Kompaniýanyň ady *"),
+    "Registration number *" to listOf("Registration number *", "Регистрационный номер *", "Hasaba alyş belgisi *"),
+    "Tax number (optional)" to listOf("Tax number (optional)", "Налоговый номер (необязательно)", "Salgyt belgisi (hökmany däl)"),
+    "Country *" to listOf("Country *", "Страна *", "Ýurt *"),
+    "Company address (optional)" to listOf("Company address (optional)", "Адрес компании (необязательно)", "Kompaniýanyň salgysy (hökmany däl)"),
+    "Contact person *" to listOf("Contact person *", "Контактное лицо *", "Habarlaşylýan adam *"),
+    "Company email (optional)" to listOf("Company email (optional)", "Email компании (необязательно)", "Kompaniýanyň email-i (hökmany däl)"),
+    "Company phone (optional)" to listOf("Company phone (optional)", "Телефон компании (необязательно)", "Kompaniýanyň telefony (hökmany däl)"),
+    "Sign Out" to listOf("Sign Out", "Выйти", "Hasapdan çyk"),
+    "Manufacturer Dashboard" to listOf("Manufacturer Dashboard", "Кабинет производителя", "Öndürijiniň paneli"),
+    "Welcome to TMDealer" to listOf("Welcome to TMDealer", "Добро пожаловать в TMDealer", "TMDealer-e hoş geldiňiz"),
+    "Manufacturer account" to listOf("Manufacturer account", "Аккаунт производителя", "Öndüriji hasaby"),
+    "Customer account" to listOf("Customer account", "Аккаунт пользователя", "Ulanyjy hasaby"),
+    "Manage your product activity and review platform statistics." to listOf("Manage your product activity and review platform statistics.", "Управляйте товарами и просматривайте статистику платформы.", "Önüm işjeňligiňizi we platformanyň statistikasyny dolandyryň."),
+    "Manufacturer workspace" to listOf("Manufacturer workspace", "Рабочее пространство производителя", "Öndürijiniň iş paneli"),
+    "Product and account tools" to listOf("Product and account tools", "Инструменты товаров и аккаунта", "Önüm we hasap gurallary"),
+    "Scan QR Code" to listOf("Scan QR Code", "Сканировать QR-код", "QR kody skanirle"),
+    "Verify a product" to listOf("Verify a product", "Проверить товар", "Önümi barla"),
+    "Scan History" to listOf("Scan History", "История сканирований", "Skan taryhy"),
+    "View your recent activity" to listOf("View your recent activity", "Последние действия", "Soňky hereketler"),
+    "Statistics" to listOf("Statistics", "Статистика", "Statistika"),
+    "Review account statistics" to listOf("Review account statistics", "Просмотр статистики аккаунта", "Hasap statistikasyny gör"),
+    "Scan Product QR" to listOf("Scan Product QR", "Сканирование QR-кода товара", "Önümiň QR koduny skanirle"),
+    "Point your camera at a TMDealer product QR code." to listOf("Point your camera at a TMDealer product QR code.", "Наведите камеру на QR-код товара TMDealer.", "Kamerany TMDealer önüm QR koduna gönükdiriň."),
+    "Allow Camera" to listOf("Allow Camera", "Разрешить камеру", "Kamera rugsat ber"),
+    "Try scanning again" to listOf("Try scanning again", "Повторить сканирование", "Täzeden skanirle"),
+    "Mark as sold" to listOf("Mark as sold", "Отметить как проданный", "Satylan diýip belle"),
+    "Scan Another Product" to listOf("Scan Another Product", "Сканировать другой товар", "Başga önümi skanirle"),
+    "Your activity" to listOf("Your activity", "Ваша активность", "Siziň işjeňligiňiz"),
+    "No scan history yet." to listOf("No scan history yet.", "История сканирований пока пуста.", "Skan taryhy entek ýok.")
+)
+
+@Composable
+private fun tr(value: String): String {
+    val index = when (LocalAppLanguage.current) { "ru" -> 1; "tk" -> 2; else -> 0 }
+    return appTranslations[value]?.get(index) ?: value
+}
+
+@Composable
+private fun LanguagePicker(current: String, onSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(when (current) { "ru" -> "RU"; "tk" -> "TK"; else -> "EN" }, fontWeight = FontWeight.Bold)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("English") }, onClick = { expanded = false; onSelected("en") })
+            DropdownMenuItem(text = { Text("Русский") }, onClick = { expanded = false; onSelected("ru") })
+            DropdownMenuItem(text = { Text("Türkmençe") }, onClick = { expanded = false; onSelected("tk") })
+        }
+    }
+}
+
 private val Navy = Color(0xFF102A56)
 private val Blue = Color(0xFF155EEF)
 private val Pale = Color(0xFFF4F7FC)
@@ -62,6 +143,15 @@ private fun TMDealerApp() {
     val page = navStack.last()
     var currentUser by remember { mutableStateOf<UserDto?>(null) }
     var pendingEmail by remember { mutableStateOf("") }
+    var appLanguage by remember {
+        mutableStateOf(context.getSharedPreferences("tmdealer_preferences", android.content.Context.MODE_PRIVATE)
+            .getString("language", "en") ?: "en")
+    }
+    fun changeLanguage(value: String) {
+        appLanguage = value
+        context.getSharedPreferences("tmdealer_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putString("language", value).apply()
+    }
 
     fun navigate(destination: String) { navStack.add(destination) }
     fun replacePage(destination: String) { navStack[navStack.lastIndex] = destination }
@@ -111,6 +201,7 @@ private fun TMDealerApp() {
             surface = Color.White
         )
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
         Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = Pale) {
             when (page) {
                 "home" -> LandingPage(onSignIn = { navigate("login") }, onRegister = { navigate("register") })
@@ -130,18 +221,18 @@ private fun TMDealerApp() {
                     onVerified = { replacePage("login") }
                 )
                 "user" -> DashboardPage(
-                    user = currentUser, manufacturer = false,
+                    user = currentUser, manufacturer = false, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
                 "manufacturer" -> DashboardPage(
-                    user = currentUser, manufacturer = true,
+                    user = currentUser, manufacturer = true, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onWorkspace = { navigate("workspace") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
-                "account" -> AccountPage(api = api, user = currentUser, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
+                "account" -> AccountPage(api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) }, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
                 "workspace" -> ManufacturerWorkspacePage(
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onBack = { goBack() }
@@ -151,6 +242,7 @@ private fun TMDealerApp() {
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
             }
+        }
         }
     }
 }
@@ -164,7 +256,7 @@ private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Brand()
-            TextButton(onClick = onSignIn) { Text("Sign In", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            TextButton(onClick = onSignIn) { Text(tr("Sign In"), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         }
         Column(
             Modifier.fillMaxWidth()
@@ -174,20 +266,20 @@ private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
             Surface(color = Color(0xFFD5E4FF), shape = RoundedCornerShape(50)) {
-                Text("PRODUCT IDENTIFICATION PLATFORM", color = Blue, fontSize = 11.sp,
+                Text(tr("PRODUCT IDENTIFICATION PLATFORM"), color = Blue, fontSize = 11.sp,
                     fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp))
             }
-            Text("Trust Every Product", color = Navy, fontSize = 33.sp, lineHeight = 39.sp,
+            Text(tr("Trust Every Product"), color = Navy, fontSize = 33.sp, lineHeight = 39.sp,
                 fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-            Text("Verify with TMDealer", color = Blue, fontSize = 24.sp,
+            Text(tr("Verify with TMDealer"), color = Blue, fontSize = 24.sp,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.",
+            Text(tr("Identify products, verify authenticity and connect manufacturers with customers through one simple platform."),
                 color = Color(0xFF52627A), fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onRegister, modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(14.dp)) { Text("Create Account", fontWeight = FontWeight.Bold) }
+                    shape = RoundedCornerShape(14.dp)) { Text(tr("Create Account"), fontWeight = FontWeight.Bold) }
                 OutlinedButton(onClick = onSignIn, modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(14.dp)) { Text("Sign In", fontWeight = FontWeight.Bold) }
+                    shape = RoundedCornerShape(14.dp)) { Text(tr("Sign In"), fontWeight = FontWeight.Bold) }
             }
             Box(
                 Modifier.fillMaxWidth().height(178.dp)
@@ -196,8 +288,8 @@ private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(58.dp))
-                    Text("Scan • Verify • Trust", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Product information at your fingertips", color = Color(0xFFE1ECFF), fontSize = 13.sp)
+                    Text(tr("Scan • Verify • Trust"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Product information at your fingertips"), color = Color(0xFFE1ECFF), fontSize = 13.sp)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,7 +299,7 @@ private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
             }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            Text("One platform. More confidence.", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text(tr("One platform. More confidence."), color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
             FeatureCard("QR Verification", "Scan a product code and access its verified information.")
             FeatureCard("Product Transparency", "Review product details, origin and manufacturer information before purchase.")
             FeatureCard("For Manufacturers", "Connect your products with customers through unique product identification.")
@@ -219,13 +311,13 @@ private fun LandingPage(onSignIn: () -> Unit, onRegister: () -> Unit) {
                     Icon(Icons.Default.Verified, null, tint = Blue, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Confidence starts with verification", color = Navy, fontWeight = FontWeight.Bold)
-                        Text("Use TMDealer to check product identity with a QR scan.", color = Color(0xFF52627A), fontSize = 12.sp)
+                        Text(tr("Confidence starts with verification"), color = Navy, fontWeight = FontWeight.Bold)
+                        Text(tr("Use TMDealer to check product identity with a QR scan."), color = Color(0xFF52627A), fontSize = 12.sp)
                     }
                 }
             }
         }
-        Text("© TMDealer • Product Identification Platform", color = Color(0xFF7A8799),
+        Text(tr("© TMDealer • Product Identification Platform"), color = Color(0xFF7A8799),
             fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
     }
 }
@@ -267,10 +359,10 @@ private fun LoginPage(api: TmDealerApi, onBack: () -> Unit, onRegister: () -> Un
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    AuthFrame(title = "Welcome back", subtitle = "Sign in to your TMDealer account", onBack = onBack) {
-        OutlinedTextField(login, { login = it; error = null }, label = { Text("Email or username") },
+    AuthFrame(title = tr("Welcome back"), subtitle = tr("Sign in to your TMDealer account"), onBack = onBack) {
+        OutlinedTextField(login, { login = it; error = null }, label = { Text(tr("Email or username")) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
-        OutlinedTextField(password, { password = it; error = null }, label = { Text("Password") },
+        OutlinedTextField(password, { password = it; error = null }, label = { Text(tr("Password")) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(),
             shape = RoundedCornerShape(14.dp))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
@@ -300,9 +392,9 @@ private fun LoginPage(api: TmDealerApi, onBack: () -> Unit, onRegister: () -> Un
             shape = RoundedCornerShape(14.dp)
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            else Text("Sign In", fontWeight = FontWeight.Bold)
+            else Text(tr("Sign In"), fontWeight = FontWeight.Bold)
         }
-        TextButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) { Text("Don't have an account? Create one") }
+        TextButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) { Text(tr("Don't have an account? Create one")) }
     }
 }
 
@@ -318,16 +410,16 @@ private fun RegisterPage(api: TmDealerApi, onBack: () -> Unit, onRegistered: (St
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    AuthFrame(title = "Create account", subtitle = "Register your TMDealer account", onBack = onBack) {
-        OutlinedTextField(fullName, { fullName = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(username, { username = it }, label = { Text("Username") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+    AuthFrame(title = tr("Create account"), subtitle = tr("Register your TMDealer account"), onBack = onBack) {
+        OutlinedTextField(fullName, { fullName = it }, label = { Text(tr("Full name")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(username, { username = it }, label = { Text(tr("Username")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(email, { email = it }, label = { Text(tr("Email address")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-        OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        OutlinedTextField(phone, { phone = it }, label = { Text(tr("Phone number")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-        OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 12 characters)") },
+        OutlinedTextField(password, { password = it }, label = { Text(tr("Password (minimum 12 characters)")) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
-        OutlinedTextField(confirm, { confirm = it }, label = { Text("Confirm password") },
+        OutlinedTextField(confirm, { confirm = it }, label = { Text(tr("Confirm password")) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
         Button(onClick = {
@@ -351,7 +443,7 @@ private fun RegisterPage(api: TmDealerApi, onBack: () -> Unit, onRegistered: (St
             }
         }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            else Text("Create Account", fontWeight = FontWeight.Bold)
+            else Text(tr("Create Account"), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -364,9 +456,9 @@ private fun VerifyPage(api: TmDealerApi, email: String, onBack: () -> Unit, onVe
     var isError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    AuthFrame(title = "Verify your email", subtitle = "Enter the six-digit code sent to $email", onBack = onBack) {
+    AuthFrame(title = tr("Verify your email"), subtitle = tr("Enter the six-digit code sent to $email"), onBack = onBack) {
         OutlinedTextField(code, { value -> code = value.filter(Char::isDigit).take(6) },
-            label = { Text("Verification code") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(tr("Verification code")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         message?.let { Text(it, color = if (isError) MaterialTheme.colorScheme.error else Color(0xFF16834A), fontSize = 13.sp) }
         Button(onClick = {
@@ -386,7 +478,7 @@ private fun VerifyPage(api: TmDealerApi, email: String, onBack: () -> Unit, onVe
             }
         }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            else Text("Verify Email")
+            else Text(tr("Verify Email"))
         }
         OutlinedButton(onClick = {
             busy = true
@@ -398,7 +490,7 @@ private fun VerifyPage(api: TmDealerApi, email: String, onBack: () -> Unit, onVe
                 } catch (e: Exception) { message = readableError(e); isError = true }
                 finally { busy = false }
             }
-        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Resend verification code") }
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tr("Resend verification code")) }
     }
 }
 
@@ -419,6 +511,8 @@ private fun AuthFrame(title: String, subtitle: String, onBack: () -> Unit, conte
 private fun AccountPage(
     api: TmDealerApi,
     user: UserDto?,
+    language: String,
+    onLanguageChange: (String) -> Unit,
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onUserUpdated: (UserDto) -> Unit
@@ -512,9 +606,9 @@ private fun AccountPage(
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("My Account", color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(tr("My Account"), color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Manage your TMDealer profile and account settings.", color = Color(0xFF64748B))
+        Text(tr("Manage your TMDealer profile and account settings."), color = Color(0xFF64748B))
         if (loading) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else if (error != null) {
@@ -526,33 +620,33 @@ private fun AccountPage(
                     catch (e: Exception) { error = accountReadableError(e) }
                     finally { loading = false }
                 }
-            }) { Text("Retry") }
+            }) { Text(tr("Retry")) }
         } else {
             message?.let { Text(it, color = if (messageError) MaterialTheme.colorScheme.error else Color(0xFF16834A), fontSize = 13.sp) }
 
-            AccountSection("Profile") {
+            AccountSection(tr("Profile")) {
                 ProductField("Username", user?.username)
                 ProductField("Email", user?.email)
                 ProductField("Account type", user?.role?.replaceFirstChar { it.uppercase() })
                 ProductField("Status", user?.status)
-                OutlinedTextField(fullName, { fullName = it }, label = { Text("Full name") },
+                OutlinedTextField(fullName, { fullName = it }, label = { Text(tr("Full name")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(phone, { phone = it }, label = { Text("Phone") },
+                OutlinedTextField(phone, { phone = it }, label = { Text(tr("Phone")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                 Button(enabled = !busy, onClick = {
                     if (fullName.isBlank() || fullName.length > 150 || phone.length > 40) {
                         message = "Enter a valid full name and phone number."
                         messageError = true
                     } else sendAction(AccountActionRequest(action = "update_profile", full_name = fullName.trim(), phone = phone.trim()))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(tr("Save profile")) }
             }
 
-            AccountSection("Change password") {
-                OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text("Current password") },
+            AccountSection(tr("Change password")) {
+                OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text(tr("Current password")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
-                OutlinedTextField(newPassword, { newPassword = it }, label = { Text("New password (minimum 12 characters)") },
+                OutlinedTextField(newPassword, { newPassword = it }, label = { Text(tr("New password (minimum 12 characters)")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
-                OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirm new password") },
+                OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text(tr("Confirm new password")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
                 Button(enabled = !busy, onClick = {
                     when {
@@ -561,49 +655,49 @@ private fun AccountPage(
                         else -> sendAction(AccountActionRequest(action = "change_password", current_password = currentPassword,
                             new_password = newPassword, confirm_password = confirmPassword), clearPasswordFields = true)
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Change password") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(tr("Change password")) }
             }
 
-            AccountSection("Change email address") {
-                OutlinedTextField(newEmail, { newEmail = it }, label = { Text("New email address") },
+            AccountSection(tr("Change email address")) {
+                OutlinedTextField(newEmail, { newEmail = it }, label = { Text(tr("New email address")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 OutlinedButton(enabled = !busy, onClick = {
                     if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches()) {
                         message = "Enter a valid email address."
                         messageError = true
                     } else sendAction(AccountActionRequest(action = "request_email_change", new_email = newEmail.trim()))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Send verification code") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(tr("Send verification code")) }
                 OutlinedTextField(emailCode, { emailCode = it.filter(Char::isDigit).take(6) },
-                    label = { Text("Email verification code") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(tr("Email verification code")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 Button(enabled = !busy, onClick = {
                     if (emailCode.length != 6) { message = "Enter the six-digit verification code."; messageError = true }
                     else sendAction(AccountActionRequest(action = "confirm_email_change", email_code = emailCode))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Confirm email change") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(tr("Confirm email change")) }
             }
 
             if (!user?.role.equals("admin", true)) {
-                AccountSection("Manufacturer application") {
+                AccountSection(tr("Manufacturer application")) {
                     val appStatus = application?.stringValue("status")
                     when {
-                        appStatus == "pending" -> Text("Your application is under review.", color = Blue, fontWeight = FontWeight.SemiBold)
+                        appStatus == "pending" -> Text(tr("Your application is under review."), color = Blue, fontWeight = FontWeight.SemiBold)
                         appStatus == "approved" || user?.role.equals("manufacturer", true) ->
-                            Text("Your manufacturer application has been approved.", color = Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
+                            Text(tr("Your manufacturer application has been approved."), color = Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
                         appStatus == "rejected" -> {
-                            Text("Your application was rejected.", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Your application was rejected."), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             ProductField("Reason for rejection", application?.stringValue("rejection_reason"))
                         }
                     }
                     if (appStatus == null || appStatus == "rejected") {
-                        Text("Company details", color = Navy, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(companyName, { companyName = it }, label = { Text("Company name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text("Registration number *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(taxNumber, { taxNumber = it }, label = { Text("Tax number (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(country, { country = it }, label = { Text("Country *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(companyAddress, { companyAddress = it }, label = { Text("Company address (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(contactPerson, { contactPerson = it }, label = { Text("Contact person *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(companyEmail, { companyEmail = it }, label = { Text("Company email (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                        OutlinedTextField(companyPhone, { companyPhone = it }, label = { Text("Company phone (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                        Text(tr("Company details"), color = Navy, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(companyName, { companyName = it }, label = { Text(tr("Company name *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text(tr("Registration number *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(taxNumber, { taxNumber = it }, label = { Text(tr("Tax number (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(country, { country = it }, label = { Text(tr("Country *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyAddress, { companyAddress = it }, label = { Text(tr("Company address (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(contactPerson, { contactPerson = it }, label = { Text(tr("Contact person *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyEmail, { companyEmail = it }, label = { Text(tr("Company email (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        OutlinedTextField(companyPhone, { companyPhone = it }, label = { Text(tr("Company phone (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                         Button(enabled = !busy, onClick = {
                             when {
                                 companyName.isBlank() || registrationNumber.isBlank() || country.isBlank() || contactPerson.isBlank() ->
@@ -640,7 +734,7 @@ private fun AccountPage(
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Logout, null)
             Spacer(Modifier.width(8.dp))
-            Text("Sign Out")
+            Text(tr("Sign Out"))
         }
     }
 }
@@ -659,6 +753,8 @@ private fun AccountSection(title: String, content: @Composable ColumnScope.() ->
 private fun DashboardPage(
     user: UserDto?,
     manufacturer: Boolean,
+    language: String,
+    onLanguageChange: (String) -> Unit,
     onScan: () -> Unit,
     onHistory: () -> Unit,
     onStats: () -> Unit,
@@ -671,6 +767,7 @@ private fun DashboardPage(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Brand()
             Row(verticalAlignment = Alignment.CenterVertically) {
+                LanguagePicker(language, onLanguageChange)
                 IconButton(onClick = onSettings) { Icon(Icons.Default.Person, contentDescription = "Account settings", tint = Navy) }
                 IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
             }
@@ -689,14 +786,14 @@ private fun DashboardPage(
             }
         }
         if (manufacturer) {
-            Text("Manage your product activity and review platform statistics.", color = Color(0xFF64748B))
-            DashboardAction(Icons.Default.Factory, "Manufacturer workspace", "Product and account tools", onWorkspace)
+            Text(tr("Manage your product activity and review platform statistics."), color = Color(0xFF64748B))
+            DashboardAction(Icons.Default.Factory, tr("Manufacturer workspace"), tr("Product and account tools"), onWorkspace)
         } else {
             Text("Scan a product QR code to check its information and authenticity.", color = Color(0xFF64748B))
         }
-        DashboardAction(Icons.Default.QrCodeScanner, "Scan QR Code", "Verify a product", onScan)
-        DashboardAction(Icons.Default.History, "Scan History", "View your recent activity", onHistory)
-        DashboardAction(Icons.Default.BarChart, "Statistics", "Review account statistics", onStats)
+        DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
+        DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
+        DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review account statistics"), onStats)
     }
 }
 
@@ -763,14 +860,14 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Scan Product QR", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Scan Product QR"), color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Point your camera at a TMDealer product QR code.", color = Color(0xFF64748B))
+        Text(tr("Point your camera at a TMDealer product QR code."), color = Color(0xFF64748B))
         if (!hasPermission) {
             Spacer(Modifier.weight(1f))
             Text("Camera permission is required to scan product codes.", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Allow Camera")
+                Text(tr("Allow Camera"))
             }
             Spacer(Modifier.weight(1f))
         } else {
@@ -797,7 +894,7 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                     Text(message, color = MaterialTheme.colorScheme.error)
                     if (result == null && !busy) {
                         OutlinedButton(onClick = { error = null; scanning = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Try scanning again")
+                            Text(tr("Try scanning again"))
                         }
                     }
                 }
@@ -839,7 +936,7 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Mark as sold") }
+                                ) { Text(tr("Mark as sold")) }
                             }
                         } else {
                             Text(response.get("message")?.asString ?: "No product details returned.", color = Color(0xFF52627A))
@@ -848,7 +945,7 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                     }
                 }
                 Button(onClick = { result = null; error = null; saleMessage = null; scanning = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Scan Another Product")
+                    Text(tr("Scan Another Product"))
                 }
             }
         }
@@ -876,7 +973,7 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
             error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
             title == "Statistics" && data != null -> {
                 val stats = data!!.getAsJsonObject("statistics") ?: data!!
-                Text("Your activity", color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(tr("Your activity"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DataMetric("Total scans", stats.stringValue("total_scans") ?: "0", Modifier.weight(1f))
                     DataMetric("Found", stats.stringValue("found_scans") ?: "0", Modifier.weight(1f))
@@ -889,7 +986,7 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
             title == "Scan History" && data != null -> {
                 val items = data!!.getAsJsonArray("items")
                 if (items == null || items.size() == 0) {
-                    Text("No scan history yet.", color = Color(0xFF64748B))
+                    Text(tr("No scan history yet."), color = Color(0xFF64748B))
                 } else {
                     items.forEach { element ->
                         val item = element.asJsonObject
