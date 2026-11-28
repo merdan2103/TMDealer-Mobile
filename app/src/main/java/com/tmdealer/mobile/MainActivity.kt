@@ -141,12 +141,7 @@ private fun TMDealerApp() {
                     onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
-                "account" -> AccountPage(user = currentUser, onBack = { goBack() },
-                    onChangePassword = { navigate("password") },
-                    onApplyManufacturer = { navigate("manufacturer-application") },
-                    onLogout = { logout() })
-                "password" -> PasswordResetPage(api = api, email = currentUser?.email.orEmpty(), onBack = { goBack() })
-                "manufacturer-application" -> ManufacturerApplicationPage(onBack = { goBack() })
+                "account" -> AccountPage(api = api, user = currentUser, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
                 "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
@@ -418,36 +413,225 @@ private fun AuthFrame(title: String, subtitle: String, onBack: () -> Unit, conte
 
 @Composable
 private fun AccountPage(
+    api: TmDealerApi,
     user: UserDto?,
     onBack: () -> Unit,
-    onChangePassword: () -> Unit,
-    onApplyManufacturer: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onUserUpdated: (UserDto) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+    val scope = rememberCoroutineScope()
+    var accountData by remember { mutableStateOf<JsonObject?>(null) }
+    var application by remember { mutableStateOf<JsonObject?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var messageError by remember { mutableStateOf(false) }
+
+    var fullName by remember { mutableStateOf(user?.full_name.orEmpty()) }
+    var phone by remember { mutableStateOf(user?.phone.orEmpty()) }
+    var currentPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var newEmail by remember { mutableStateOf("") }
+    var emailCode by remember { mutableStateOf("") }
+
+    var companyName by remember { mutableStateOf("") }
+    var registrationNumber by remember { mutableStateOf("") }
+    var taxNumber by remember { mutableStateOf("") }
+    var country by remember { mutableStateOf("Turkmenistan") }
+    var companyAddress by remember { mutableStateOf("") }
+    var contactPerson by remember { mutableStateOf(user?.full_name.orEmpty()) }
+    var companyEmail by remember { mutableStateOf(user?.email.orEmpty()) }
+    var companyPhone by remember { mutableStateOf(user?.phone.orEmpty()) }
+
+    fun applySnapshot(response: JsonObject) {
+        accountData = response
+        application = response.getAsJsonObject("application")
+        val profile = response.getAsJsonObject("user")
+        if (profile != null) {
+            val updated = profile.toUserDto()
+            onUserUpdated(updated)
+            fullName = updated.full_name.orEmpty()
+            phone = updated.phone.orEmpty()
+            contactPerson = contactPerson.ifBlank { updated.full_name.orEmpty() }
+            companyEmail = companyEmail.ifBlank { updated.email.orEmpty() }
+            companyPhone = companyPhone.ifBlank { updated.phone.orEmpty() }
+        }
+        application?.let { app ->
+            companyName = app.stringValue("company_name").orEmpty()
+            registrationNumber = app.stringValue("registration_number").orEmpty()
+            taxNumber = app.stringValue("tax_number").orEmpty()
+            country = app.stringValue("country") ?: "Turkmenistan"
+            companyAddress = app.stringValue("address").orEmpty()
+            contactPerson = app.stringValue("contact_person") ?: contactPerson
+            companyEmail = app.stringValue("email") ?: companyEmail
+            companyPhone = app.stringValue("phone") ?: companyPhone
+        }
+    }
+
+    fun sendAction(request: AccountActionRequest, clearPasswordFields: Boolean = false) {
+        if (busy) return
+        busy = true
+        error = null
+        message = null
+        scope.launch {
+            try {
+                val response = api.accountAction(request)
+                if (response.get("success")?.asBoolean == true) {
+                    applySnapshot(response)
+                    message = response.get("message")?.asString ?: "Changes saved successfully."
+                    messageError = false
+                    if (clearPasswordFields) {
+                        currentPassword = ""
+                        newPassword = ""
+                        confirmPassword = ""
+                    }
+                } else {
+                    message = response.get("message")?.asString ?: "The request could not be completed."
+                    messageError = true
+                }
+            } catch (e: Exception) {
+                message = readableError(e)
+                messageError = true
+            } finally { busy = false }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try { applySnapshot(api.account()) }
+        catch (e: Exception) { error = readableError(e) }
+        finally { loading = false }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Account & Settings", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("My Account", color = Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
-        Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Personal information", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                ProductField("Full name", user?.full_name)
+        Text("Manage your TMDealer profile and account settings.", color = Color(0xFF64748B))
+        if (loading) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (error != null) {
+            Text(error!!, color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick = {
+                loading = true
+                scope.launch {
+                    try { applySnapshot(api.account()); error = null }
+                    catch (e: Exception) { error = readableError(e) }
+                    finally { loading = false }
+                }
+            }) { Text("Retry") }
+        } else {
+            message?.let { Text(it, color = if (messageError) MaterialTheme.colorScheme.error else Color(0xFF16834A), fontSize = 13.sp) }
+
+            AccountSection("Profile") {
                 ProductField("Username", user?.username)
                 ProductField("Email", user?.email)
-                ProductField("Phone", user?.phone)
-                ProductField("Account type", user?.role?.replaceFirstChar { it.uppercase() } ?: "User")
-                ProductField("Account status", user?.status)
+                ProductField("Account type", user?.role?.replaceFirstChar { it.uppercase() })
+                ProductField("Status", user?.status)
+                OutlinedTextField(fullName, { fullName = it }, label = { Text("Full name") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(phone, { phone = it }, label = { Text("Phone") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                Button(enabled = !busy, onClick = {
+                    if (fullName.isBlank() || fullName.length > 150 || phone.length > 40) {
+                        message = "Enter a valid full name and phone number."
+                        messageError = true
+                    } else sendAction(AccountActionRequest(action = "update_profile", full_name = fullName.trim(), phone = phone.trim()))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
             }
-        }
-        Text("Security", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        DashboardAction(Icons.Default.Verified, "Reset password", "Send a secure password reset link to your email", onChangePassword)
-        Text("Account type", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (!user?.role.equals("manufacturer", true)) {
-            DashboardAction(Icons.Default.Factory, "Apply for Manufacturer", "Request a manufacturer account for your company", onApplyManufacturer)
-        } else {
-            FeatureCard("Manufacturer account", "Your account is registered with the Manufacturer role.")
+
+            AccountSection("Change password") {
+                OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text("Current password") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(newPassword, { newPassword = it }, label = { Text("New password (minimum 12 characters)") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirm new password") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Button(enabled = !busy, onClick = {
+                    when {
+                        currentPassword.isBlank() -> { message = "Enter your current password."; messageError = true }
+                        newPassword.length < 12 || newPassword != confirmPassword -> { message = "New password must contain at least 12 characters and match confirmation."; messageError = true }
+                        else -> sendAction(AccountActionRequest(action = "change_password", current_password = currentPassword,
+                            new_password = newPassword, confirm_password = confirmPassword), clearPasswordFields = true)
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Change password") }
+            }
+
+            AccountSection("Change email address") {
+                OutlinedTextField(newEmail, { newEmail = it }, label = { Text("New email address") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                OutlinedButton(enabled = !busy, onClick = {
+                    if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches()) {
+                        message = "Enter a valid email address."
+                        messageError = true
+                    } else sendAction(AccountActionRequest(action = "request_email_change", new_email = newEmail.trim()))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Send verification code") }
+                OutlinedTextField(emailCode, { emailCode = it.filter(Char::isDigit).take(6) },
+                    label = { Text("Email verification code") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Button(enabled = !busy, onClick = {
+                    if (emailCode.length != 6) { message = "Enter the six-digit verification code."; messageError = true }
+                    else sendAction(AccountActionRequest(action = "confirm_email_change", email_code = emailCode))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Confirm email change") }
+            }
+
+            if (!user?.role.equals("admin", true)) {
+                AccountSection("Manufacturer application") {
+                    val appStatus = application?.stringValue("status")
+                    when {
+                        appStatus == "pending" -> Text("Your application is under review.", color = Blue, fontWeight = FontWeight.SemiBold)
+                        appStatus == "approved" || user?.role.equals("manufacturer", true) ->
+                            Text("Your manufacturer application has been approved.", color = Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
+                        appStatus == "rejected" -> {
+                            Text("Your application was rejected.", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                            ProductField("Reason for rejection", application?.stringValue("rejection_reason"))
+                        }
+                    }
+                    if (appStatus == null || appStatus == "rejected") {
+                        Text("Company details", color = Navy, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(companyName, { companyName = it }, label = { Text("Company name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text("Registration number *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(taxNumber, { taxNumber = it }, label = { Text("Tax number (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(country, { country = it }, label = { Text("Country *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyAddress, { companyAddress = it }, label = { Text("Company address (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(contactPerson, { contactPerson = it }, label = { Text("Contact person *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyEmail, { companyEmail = it }, label = { Text("Company email (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        OutlinedTextField(companyPhone, { companyPhone = it }, label = { Text("Company phone (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                        Button(enabled = !busy, onClick = {
+                            when {
+                                companyName.isBlank() || registrationNumber.isBlank() || country.isBlank() || contactPerson.isBlank() ->
+                                    { message = "Fill in all required fields marked with *."; messageError = true }
+                                companyEmail.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(companyEmail).matches() ->
+                                    { message = "Enter a valid company email address."; messageError = true }
+                                else -> sendAction(AccountActionRequest(
+                                    action = "submit_manufacturer_application",
+                                    company_name = companyName.trim(), registration_number = registrationNumber.trim(),
+                                    tax_number = taxNumber.trim(), country = country.trim(), address = companyAddress.trim(),
+                                    contact_person = contactPerson.trim(), email = companyEmail.trim(), phone = companyPhone.trim()
+                                ))
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (appStatus == "rejected") "Update and resubmit" else "Submit application")
+                        }
+                        Text("Fields marked * are required. Applications are reviewed by the TMDealer administrator.",
+                            color = Color(0xFF64748B), fontSize = 12.sp)
+                    } else {
+                        application?.let { app ->
+                            ProductField("Company name", app.stringValue("company_name"))
+                            ProductField("Registration number", app.stringValue("registration_number"))
+                            ProductField("Tax number", app.stringValue("tax_number"))
+                            ProductField("Country", app.stringValue("country"))
+                            ProductField("Company address", app.stringValue("address"))
+                            ProductField("Contact person", app.stringValue("contact_person"))
+                            ProductField("Company email", app.stringValue("email"))
+                            ProductField("Company phone", app.stringValue("phone"))
+                        }
+                    }
+                }
+            }
         }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Logout, null)
@@ -458,64 +642,11 @@ private fun AccountPage(
 }
 
 @Composable
-private fun PasswordResetPage(api: TmDealerApi, email: String, onBack: () -> Unit) {
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var isError by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Password reset", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        }
-        Text("We will send a secure password reset link to the email address registered to your TMDealer account.",
-            color = Color(0xFF64748B))
-        Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
-            Text(email.ifBlank { "No email address is available for this account." },
-                color = Navy, modifier = Modifier.fillMaxWidth().padding(16.dp), fontWeight = FontWeight.SemiBold)
-        }
-        message?.let { Text(it, color = if (isError) MaterialTheme.colorScheme.error else Color(0xFF16834A)) }
-        Button(
-            enabled = !busy && email.isNotBlank(),
-            onClick = {
-                busy = true
-                message = null
-                scope.launch {
-                    try {
-                        val result = api.forgotPassword(ResendCodeRequest(email))
-                        message = result.message ?: if (result.success) "If the account exists, a reset link has been sent." else "Unable to request a password reset."
-                        isError = !result.success
-                    } catch (e: Exception) {
-                        message = readableError(e)
-                        isError = true
-                    } finally { busy = false }
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            else Text("Send reset link")
-        }
-    }
-}
-
-@Composable
-private fun ManufacturerApplicationPage(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Manufacturer application", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        }
-        Text("The mobile application form must use the same fields and submission handler as the TMDealer website.",
-            color = Color(0xFF52627A))
-        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Application form is not connected yet", color = Navy, fontWeight = FontWeight.Bold)
-                Text("I need the website's account.php / manufacturer application handler and its form-processing PHP file to reproduce the exact company fields, validation and approval workflow. No application will be submitted from this screen until it is connected to the real backend.",
-                    color = Color(0xFF64748B), fontSize = 13.sp, lineHeight = 19.sp)
-            }
+private fun AccountSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            content()
         }
     }
 }
@@ -780,6 +911,16 @@ private fun readableError(error: Exception): String {
     return error.localizedMessage ?: "Network error. Please try again."
 }
 
+
+private fun JsonObject.toUserDto(): UserDto = UserDto(
+    id = get("id")?.asLong ?: 0L,
+    full_name = stringValue("full_name"),
+    username = stringValue("username"),
+    email = stringValue("email"),
+    phone = stringValue("phone"),
+    role = stringValue("role"),
+    status = stringValue("status")
+)
 
 private fun JsonObject.stringValue(vararg keys: String): String? {
     for (key in keys) {
