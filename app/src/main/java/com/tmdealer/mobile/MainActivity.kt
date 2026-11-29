@@ -1105,14 +1105,14 @@ private fun BusinessProfilesSection(
                 modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
             Button(enabled = !busy && !loading, onClick = {
                 val conflict = (profileType == "manufacturer" && (hasManufacturer || hasDealer)) ||
-                    (profileType == "dealer" && (hasManufacturer || hasDealer))
+                    (profileType == "dealer" && hasManufacturer)
                 when {
-                    conflict -> message = if (hasManufacturer) tr("Only one Manufacturer profile is allowed.")
-                        else tr("Manufacturer and Dealer profiles cannot be combined.")
+                    conflict -> message = if (hasManufacturer) "Only one Manufacturer profile is allowed."
+                        else "Manufacturer and Dealer profiles cannot be combined."
                     companyName.isBlank() -> message = "Enter the business or store name."
                     country.isBlank() || contactPerson.isBlank() -> message = "Complete the required company details."
                     profileType == "manufacturer" && registrationNumber.isBlank() -> message = "Registration number is required."
-                    profileType == "dealer" && brandMode == "existing" && selectedBrandId == null -> message = tr("No approved brands are available yet.")
+                    profileType == "dealer" && brandMode == "existing" && selectedBrandId == null -> message = "No approved brands are available yet."
                     profileType == "dealer" && brandMode == "new" && (newBrandName.isBlank() || newBrandRegistration.isBlank()) -> message = "Enter the new brand name and registration number."
                     email.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() -> message = "Enter a valid company email address."
                     else -> {
@@ -1138,7 +1138,7 @@ private fun BusinessProfilesSection(
                                 )
                                 val result = api.profileAction(request)
                                 if (result.get("success")?.asBoolean == true) {
-                                    message = tr("Application submitted for review.")
+                                    message = "Application submitted for review."
                                     refreshProfiles()
                                     companyName = ""; registrationNumber = ""; taxNumber = ""
                                     newBrandName = ""; newBrandRegistration = ""
