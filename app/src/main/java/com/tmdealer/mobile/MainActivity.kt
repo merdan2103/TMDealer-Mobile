@@ -195,6 +195,9 @@ private val appTranslations = mapOf(
     "Review your account activity and platform statistics" to listOf("Review your account activity and platform statistics", "Просмотр активности аккаунта и статистики платформы", "Hasap işjeňligini we platforma statistikasyny gör"),
     "Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints." to listOf("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints.", "Создание и редактирование товаров пока не подключены к API производителя. Сейчас доступны проверка, регистрация продажи, история и статистика.", "Önüm döretmek we redaktirlemek öndüriji API-sine entek birikdirilmedi. Häzirki wagtda barlag, satuwy bellige almak, taryh we statistika elýeterlidir."),
     "Scan a product QR code to check its information and authenticity." to listOf("Scan a product QR code to check its information and authenticity.", "Сканируйте QR-код товара для проверки информации и подлинности.", "Önümiň maglumatyny we hakykylygyny barlamak üçin QR kody skanirläň.")
+    "Dealer workspace" to listOf("Dealer workspace", "Кабинет дилера", "Dileriň iş paneli"),
+    "Dealer account" to listOf("Dealer account", "Аккаунт дилера", "Dealer hasaby"),
+    "Retail Seller account" to listOf("Retail Seller account", "Аккаунт розничного продавца", "Bölek satujy hasaby"),
     "Business profiles" to listOf("Business profiles", "Бизнес-профили", "Biznes profilleri"),
     "Manufacturer — brand owner" to listOf("Manufacturer — brand owner", "Manufacturer — владелец бренда", "Manufacturer — brendiň eýesi"),
     "Dealer — brand distributor" to listOf("Dealer — brand distributor", "Dealer — дилер бренда", "Dealer — brendiň distribýutory"),
@@ -1179,7 +1182,6 @@ private fun DashboardPage(
     val manufacturer = businessType == "manufacturer"
     val dealer = businessType == "dealer"
     val business = manufacturer || dealer
-    val retailSeller = businessType == "retail_seller"
     val dashboardTitle = when (businessType) { "manufacturer" -> "Manufacturer Dashboard"; "dealer" -> "Dealer Dashboard"; "retail_seller" -> "Retail Seller Dashboard"; else -> "Welcome to TMDealer" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1206,7 +1208,7 @@ private fun DashboardPage(
         }
         if (business) {
             Text(tr("Manage your product activity and review platform statistics."), color = Color(0xFF64748B))
-            DashboardAction(Icons.Default.Factory, tr("Manufacturer workspace"), tr("Product and account tools"), onWorkspace)
+            DashboardAction(Icons.Default.Factory, tr(if (dealer) "Dealer workspace" else "Manufacturer workspace"), tr("Product and account tools"), onWorkspace)
         } else {
             Text(tr("Scan a product QR code to check its information and authenticity."), color = Color(0xFF64748B))
         }
