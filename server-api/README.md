@@ -2,67 +2,38 @@
 
 These PHP files are deployed to the existing TMDealer application at `/var/www/tmdealer`. They are not deployed by the Android APK build.
 
-## Files
+## VPS update required for this feature
 
-| Repository file | VPS destination |
-|---|---|
-| `server-api/app/api_auth.php` | `/var/www/tmdealer/app/api_auth.php` |
-| `server-api/public/api/v1/auth/login.php` | `/var/www/tmdealer/public/api/v1/auth/login.php` |
-| `server-api/public/api/v1/account.php` | `/var/www/tmdealer/public/api/v1/account.php` |
-| `server-api/public/api/v1/profiles.php` | `/var/www/tmdealer/public/api/v1/profiles.php` |
-| `server-api/public/api/v1/sell.php` | `/var/www/tmdealer/public/api/v1/sell.php` |
+The Android app now uses the existing `/api/v1/profiles` endpoint. The PHP file already deployed on the VPS supports profile listing, switching and applications. This updated version adds two fields required by the app:
 
-The profiles endpoint is required by the current Android client. Its GET response includes the user's business profiles, the active profile for the current API token, and the list of approved brands available to Dealer applicants.
+- `available_brands`: list of approved brands for Dealer applications
+- `rejection_reason`: rejection details for each user's profile
 
-## Deploy
+**For this Android update, replace only this file:**
 
-Back up the current files before replacing them. Run on the TMDealer VPS:
+`server-api/public/api/v1/profiles.php` → `/var/www/tmdealer/public/api/v1/profiles.php`
 
-```bash
-cd /var/www/tmdealer
-stamp=$(date +%Y%m%d_%H%M%S)
-mkdir -p "/root/tmdealer_api_backup_$stamp"
-cp -a app/api_auth.php public/api/v1/auth/login.php public/api/v1/sell.php "/root/tmdealer_api_backup_$stamp/"
-[ -f public/api/v1/account.php ] && cp -a public/api/v1/account.php "/root/tmdealer_api_backup_$stamp/"
-[ -f public/api/v1/profiles.php ] && cp -a public/api/v1/profiles.php "/root/tmdealer_api_backup_$stamp/"
-```
+Do not overwrite the existing `api_auth.php`, login, account or sell endpoints as part of this step; those are separate existing integrations and are not changed by this PR.
 
-Download or copy the updated files from this repository to the exact VPS destinations in the table above. Then run:
+Back up the current endpoint before replacing it:
 
 ```bash
 cd /var/www/tmdealer
-php -l app/api_auth.php
-php -l public/api/v1/auth/login.php
-php -l public/api/v1/account.php
-php -l public/api/v1/profiles.php
-php -l public/api/v1/sell.php
-
-chown root:www-data app/api_auth.php public/api/v1/auth/login.php public/api/v1/account.php public/api/v1/profiles.php public/api/v1/sell.php
-chmod 640 app/api_auth.php public/api/v1/auth/login.php public/api/v1/account.php public/api/v1/profiles.php public/api/v1/sell.php
+cp -a public/api/v1/profiles.php "/root/profiles.php.before-mobile-update-$(date +%Y%m%d_%H%M%S)"
 ```
 
-## Nginx
-
-The HTTPS server block must expose the profiles endpoint using the same internal-PHP pattern as the other API endpoints. If these locations are not already present, add them beside the existing API routes:
-
-```nginx
-location = /api/v1/profiles {
-    rewrite ^ /api/v1/profiles.php last;
-}
-location = /api/v1/profiles.php {
-    internal;
-    include snippets/fastcgi-php.conf;
-    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
-}
-```
-
-Validate and reload:
+Copy the updated `profiles.php` from this repository's `server-api/public/api/v1/` directory to the VPS destination, then validate:
 
 ```bash
-nginx -t && systemctl reload php8.3-fpm && systemctl reload nginx
+php -l /var/www/tmdealer/public/api/v1/profiles.php
+chown root:www-data /var/www/tmdealer/public/api/v1/profiles.php
+chmod 640 /var/www/tmdealer/public/api/v1/profiles.php
+nginx -t
+systemctl reload php8.3-fpm
+systemctl reload nginx
 ```
 
-No SQL migration is required for the profiles endpoint. It uses the existing `business_profiles`, `business_applications`, `manufacturers`, and `api_token_profiles` tables.
+The existing Nginx route for `/api/v1/profiles` must continue to point to this PHP file using the internal-PHP pattern. No SQL migration is required.
 
 ## Business profiles API contract
 
