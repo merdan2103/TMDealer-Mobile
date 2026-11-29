@@ -965,6 +965,10 @@ private fun BusinessProfilesSection(
 
     val hasManufacturer = profiles.any { it.profile_type == "manufacturer" && it.status in listOf("pending", "approved", "suspended") }
     val hasDealer = profiles.any { it.profile_type == "dealer" && it.status in listOf("pending", "approved", "suspended") }
+    LaunchedEffect(profiles) {
+        if (hasDealer) profileType = "dealer"
+        else if (hasManufacturer) profileType = "retail_seller"
+    }
     val typeLabel = when (profileType) {
         "manufacturer" -> tr("Manufacturer — brand owner")
         "dealer" -> tr("Dealer — brand distributor")
@@ -1030,7 +1034,7 @@ private fun BusinessProfilesSection(
                     )
                     DropdownMenuItem(
                         text = { Text(tr("Dealer — brand distributor")) },
-                        enabled = !hasManufacturer && !hasDealer,
+                        enabled = !hasManufacturer,
                         onClick = { profileType = "dealer"; typeExpanded = false }
                     )
                     DropdownMenuItem(
@@ -1040,7 +1044,7 @@ private fun BusinessProfilesSection(
                 }
             }
             if ((profileType == "manufacturer" && (hasManufacturer || hasDealer)) ||
-                (profileType == "dealer" && (hasManufacturer || hasDealer))) {
+                (profileType == "dealer" && hasManufacturer)) {
                 Text(
                     if (hasManufacturer) tr("Only one Manufacturer profile is allowed.")
                     else tr("Manufacturer and Dealer profiles cannot be combined."),
