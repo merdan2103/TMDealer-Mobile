@@ -4,7 +4,10 @@ import android.content.Context
 import com.google.gson.JsonObject
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import com.google.gson.JsonParser
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -192,7 +195,32 @@ object ApiClient {
                     TokenStorage.get(context)?.let { header("Authorization", "Bearer $it") }
                     header("Accept", "application/json")
                 }.build()
-                chain.proceed(request)
+
+                val response = chain.proceed(request)
+                val responseBody = response.body ?: return@Interceptor response
+                val rawBody = responseBody.string()
+                if (rawBody.isBlank()) {
+                    return@Interceptor response.newBuilder()
+                        .body(rawBody.toResponseBody(responseBody.contentType()))
+                        .build()
+                }
+
+                val isJson = runCatching { JsonParser.parseString(rawBody) }.isSuccess
+                if (!isJson) {
+                    val preview = rawBody
+                        .replace(Regex("\\s+"), " ")
+                        .take(350)
+                    val contentType = response.header("Content-Type") ?: "not provided"
+                    throw IOException(
+                        "API returned invalid JSON. HTTP ${response.code}; " +
+                            "URL: ${request.url}; Content-Type: ${contentType}; " +
+                            "Response preview: ${preview}"
+                    )
+                }
+
+                response.newBuilder()
+                    .body(rawBody.toResponseBody(responseBody.contentType()))
+                    .build()
             })
             .build()
 
