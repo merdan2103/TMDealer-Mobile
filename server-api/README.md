@@ -1,96 +1,147 @@
 # TMDealer server API additions
 
-These files are deployed to the existing PHP application at `/var/www/tmdealer`.
-They are **not** deployed by the Android APK build.
+These PHP files are deployed to the existing TMDealer application at `/var/www/tmdealer`. They are not deployed by the Android APK build.
 
 ## Files
 
-- `server-api/app/api_auth.php` replaces `/var/www/tmdealer/app/api_auth.php`. It retains the existing Bearer-token validation and permits active `user` and `manufacturer` accounts. Admin accounts remain excluded.
-- `server-api/public/api/v1/auth/login.php` replaces `/var/www/tmdealer/public/api/v1/auth/login.php` and permits active `user` and `manufacturer` roles.
-- `server-api/public/api/v1/auth/login.php` replaces `/var/www/tmdealer/public/api/v1/auth/login.php` and permits active `user` and `manufacturer` roles.
-- `server-api/public/api/v1/account.php` is installed as `/var/www/tmdealer/public/api/v1/account.php`. It exposes authenticated GET/POST account actions used by the mobile app.
-- `server-api/public/api/v1/sell.php` replaces `/var/www/tmdealer/public/api/v1/sell.php` and restricts sale registration to the approved manufacturer's own published products.
+| Repository file | VPS destination |
+|---|---|
+| `server-api/app/api_auth.php` | `/var/www/tmdealer/app/api_auth.php` |
+| `server-api/public/api/v1/auth/login.php` | `/var/www/tmdealer/public/api/v1/auth/login.php` |
+| `server-api/public/api/v1/account.php` | `/var/www/tmdealer/public/api/v1/account.php` |
+| `server-api/public/api/v1/profiles.php` | `/var/www/tmdealer/public/api/v1/profiles.php` |
+| `server-api/public/api/v1/sell.php` | `/var/www/tmdealer/public/api/v1/sell.php` |
 
-## Deploy on the TMDealer VPS
+The profiles endpoint is required by the current Android client. Its GET response includes the user's business profiles, the active profile for the current API token, and the list of approved brands available to Dealer applicants.
 
-First back up the current authentication helper:
+## Deploy
 
-```bash
-sudo cp /var/www/tmdealer/app/api_auth.php /var/www/tmdealer/app/api_auth.php.bak
-sudo cp /var/www/tmdealer/public/api/v1/auth/login.php /var/www/tmdealer/public/api/v1/auth/login.php.bak
-sudo cp /var/www/tmdealer/public/api/v1/sell.php /var/www/tmdealer/public/api/v1/sell.php.bak
-sudo cp /var/www/tmdealer/public/api/v1/auth/login.php /var/www/tmdealer/public/api/v1/auth/login.php.bak
-sudo install -d -o www-data -g www-data /var/www/tmdealer/public/api/v1
-```
-
-Download the four files from this repository's `main` branch (or copy their contents from GitHub) to the exact paths above. Then validate syntax and permissions:
+Back up the current files before replacing them. Run on the TMDealer VPS:
 
 ```bash
-sudo php -l /var/www/tmdealer/app/api_auth.php
-sudo php -l /var/www/tmdealer/public/api/v1/account.php
-sudo php -l /var/www/tmdealer/public/api/v1/auth/login.php
-sudo php -l /var/www/tmdealer/public/api/v1/sell.php
-sudo php -l /var/www/tmdealer/public/api/v1/auth/login.php
-sudo chown root:www-data /var/www/tmdealer/app/api_auth.php
-sudo chmod 640 /var/www/tmdealer/app/api_auth.php
-sudo chown root:www-data /var/www/tmdealer/public/api/v1/account.php
-sudo chmod 640 /var/www/tmdealer/public/api/v1/account.php
-sudo chown root:www-data /var/www/tmdealer/public/api/v1/auth/login.php
-sudo chmod 640 /var/www/tmdealer/public/api/v1/auth/login.php
-sudo chown root:www-data /var/www/tmdealer/public/api/v1/sell.php
-sudo chmod 640 /var/www/tmdealer/public/api/v1/sell.php
-sudo chown root:www-data /var/www/tmdealer/public/api/v1/auth/login.php
-sudo chmod 640 /var/www/tmdealer/public/api/v1/auth/login.php
+cd /var/www/tmdealer
+stamp=$(date +%Y%m%d_%H%M%S)
+mkdir -p "/root/tmdealer_api_backup_$stamp"
+cp -a app/api_auth.php public/api/v1/auth/login.php public/api/v1/sell.php "/root/tmdealer_api_backup_$stamp/"
+[ -f public/api/v1/account.php ] && cp -a public/api/v1/account.php "/root/tmdealer_api_backup_$stamp/"
+[ -f public/api/v1/profiles.php ] && cp -a public/api/v1/profiles.php "/root/tmdealer_api_backup_$stamp/"
 ```
 
-### Nginx routing
+Download or copy the updated files from this repository to the exact VPS destinations in the table above. Then run:
 
-The currently saved Nginx configuration whitelists individual API PHP files. Add these locations inside the HTTPS `server` block, beside the existing API route entries:
+```bash
+cd /var/www/tmdealer
+php -l app/api_auth.php
+php -l public/api/v1/auth/login.php
+php -l public/api/v1/account.php
+php -l public/api/v1/profiles.php
+php -l public/api/v1/sell.php
+
+chown root:www-data app/api_auth.php public/api/v1/auth/login.php public/api/v1/account.php public/api/v1/profiles.php public/api/v1/sell.php
+chmod 640 app/api_auth.php public/api/v1/auth/login.php public/api/v1/account.php public/api/v1/profiles.php public/api/v1/sell.php
+```
+
+## Nginx
+
+The HTTPS server block must expose the profiles endpoint using the same internal-PHP pattern as the other API endpoints. If these locations are not already present, add them beside the existing API routes:
 
 ```nginx
-location = /api/v1/account {
-    rewrite ^ /api/v1/account.php last;
+location = /api/v1/profiles {
+    rewrite ^ /api/v1/profiles.php last;
 }
-location = /api/v1/account.php {
+location = /api/v1/profiles.php {
     internal;
     include snippets/fastcgi-php.conf;
     fastcgi_pass unix:/run/php/php8.3-fpm.sock;
 }
 ```
 
-Then run `sudo nginx -t && sudo systemctl reload nginx`.
+Validate and reload:
 
-### Nginx routing
+```bash
+nginx -t && systemctl reload php8.3-fpm && systemctl reload nginx
+```
 
-The saved Nginx configuration whitelists individual API PHP files. Add these locations inside the HTTPS `server` block, beside the existing API route entries:
+No SQL migration is required for the profiles endpoint. It uses the existing `business_profiles`, `business_applications`, `manufacturers`, and `api_token_profiles` tables.
 
-```nginx
-location = /api/v1/account {
-    rewrite ^ /api/v1/account.php last;
-}
-location = /api/v1/account.php {
-    internal;
-    include snippets/fastcgi-php.conf;
-    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+## Business profiles API contract
+
+All requests require the existing `Authorization: Bearer <token>` header.
+
+### GET `/api/v1/profiles`
+
+Returns:
+
+- `profiles`: all profiles belonging to the authenticated user, including `id`, `profile_type`, `manufacturer_id`, `company_name`, `status`, `is_default`, `rejection_reason`, and `brand_name`
+- `active_profile_id`: profile currently selected for this API token, or null
+- `available_brands`: approved brands with `id` and `company_name`
+
+### POST `/api/v1/profiles`
+
+Switch the active profile:
+
+```json
+{
+  "action": "switch",
+  "profile_id": 123
 }
 ```
 
-Then run `sudo nginx -t && sudo systemctl reload nginx`.
+Submit a Manufacturer application:
 
-No database migration is expected: the implementation uses the existing `users`, `api_tokens`, `manufacturers`, `email_change_verifications`, and `audit_logs` tables used by the web account workflow.
+```json
+{
+  "action": "apply",
+  "profile_type": "manufacturer",
+  "company_name": "Example Company",
+  "registration_number": "REG-001",
+  "tax_number": "",
+  "country": "Turkmenistan",
+  "contact_person": "Contact Name",
+  "email": "company@example.com",
+  "phone": ""
+}
+```
 
-## API contract
+Submit a Dealer application for an existing approved brand:
 
-- `GET /api/v1/account`: returns the current profile and manufacturer application.
-- `POST /api/v1/account` JSON actions:
-  - `update_profile`: `full_name`, `phone`
-  - `change_password`: `current_password`, `new_password`, `confirm_password`
-  - `request_email_change`: `new_email`
-  - `confirm_email_change`: `email_code`
-  - `submit_manufacturer_application`: `company_name`, `registration_number`, `tax_number`, `country`, `address`, `contact_person`, `email`, `phone`
+```json
+{
+  "action": "apply",
+  "profile_type": "dealer",
+  "brand_mode": "existing",
+  "manufacturer_id": 123,
+  "company_name": "Dealer Company",
+  "country": "Turkmenistan",
+  "contact_person": "Contact Name"
+}
+```
 
-All requests require the existing `Authorization: Bearer <token>` header. Manufacturer applications retain the web workflow's active-user eligibility, required fields, length limits, duplicate registration/tax checks, pending/rejected/approved states and audit logging.
+Submit a Dealer application proposing a new brand:
 
-## Important
+```json
+{
+  "action": "apply",
+  "profile_type": "dealer",
+  "brand_mode": "new",
+  "new_brand_name": "New Brand",
+  "new_brand_registration_number": "BRAND-REG-001",
+  "company_name": "Dealer Company",
+  "country": "Turkmenistan",
+  "contact_person": "Contact Name"
+}
+```
 
-Back up the existing PHP files before replacement. Do not deploy the API changes until both `php -l` checks pass. After deployment, test with a normal user account first; only then test a manufacturer account.
+Submit a Retail Seller application:
+
+```json
+{
+  "action": "apply",
+  "profile_type": "retail_seller",
+  "company_name": "Retail Store",
+  "country": "Turkmenistan",
+  "contact_person": "Contact Name"
+}
+```
+
+The server remains authoritative for eligibility and role restrictions. Manufacturer and Dealer profiles cannot be combined; only one Manufacturer profile is allowed; multiple Dealer profiles are allowed for different brands. A proposed new brand is created only after administrator approval.
