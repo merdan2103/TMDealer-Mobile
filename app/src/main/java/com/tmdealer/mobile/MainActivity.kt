@@ -374,7 +374,7 @@ private fun TMDealerApp() {
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onBack = { goBack() }
                 )
-                "scan" -> ScanPage(api = api, manufacturer = activeProfileType == "manufacturer" || currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
+                "scan" -> ScanPage(api = api, manufacturer = activeProfileType == "manufacturer" || currentUser?.role.equals("manufacturer", true), canSell = activeProfileType == "retail_seller" || (currentUser?.role == "user" && activeProfileType == null), retailSeller = activeProfileType == "retail_seller", onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
@@ -1028,7 +1028,7 @@ private fun DashboardAction(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 @Composable
-private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit) {
+private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, canSell: Boolean, retailSeller: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -1039,9 +1039,56 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
+    var showSaleDialog by remember { mutableStateOf(false) }
+    var buyerConsent by remember { mutableStateOf(false) }
+    var buyerName by remember { mutableStateOf("") }
+    var buyerPhone by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
+    }
+
+    if (showSaleDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaleDialog = false },
+            title = { Text(tr("Confirm sale")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (retailSeller) {
+                        Text(tr("Did the buyer agree to provide their details?"))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = buyerConsent, onClick = { buyerConsent = true })
+                            Text(tr("Yes, buyer agrees"))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = !buyerConsent, onClick = { buyerConsent = false; buyerName = ""; buyerPhone = "" })
+                            Text(tr("No, register anonymously"))
+                        }
+                        if (buyerConsent) {
+                            OutlinedTextField(value = buyerName, onValueChange = { buyerName = it }, label = { Text(tr("Buyer name")) }, singleLine = true)
+                            OutlinedTextField(value = buyerPhone, onValueChange = { buyerPhone = it }, label = { Text(tr("Buyer phone")) }, singleLine = true)
+                        }
+                    } else {
+                        Text(tr("The sale will be registered anonymously without buyer details."))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && (!retailSeller || !buyerConsent || buyerName.isNotBlank() || buyerPhone.isNotBlank()), onClick = {
+                    showSaleDialog = false
+                    busy = true
+                    scope.launch {
+                        try {
+                            val sale = api.sell(SaleRequest(scannedCode, retailSeller && buyerConsent, if (retailSeller && buyerConsent) buyerName.trim().ifBlank { null } else null, if (retailSeller && buyerConsent) buyerPhone.trim().ifBlank { null } else null))
+                            saleMessage = sale.get("message")?.asString ?: tr("Sale registered successfully.")
+                            if (sale.get("success")?.asBoolean == true) product?.addProperty("is_sold", true)
+                        } catch (e: Exception) { saleMessage = readableError(e) }
+                        finally { busy = false; buyerConsent = false; buyerName = ""; buyerPhone = "" }
+                    }
+                }) { Text(tr("Confirm sale")) }
+            },
+            dismissButton = { TextButton(onClick = { showSaleDialog = false }) { Text(tr("Cancel")) } }
+        )
     }
 
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1106,24 +1153,10 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                                 Text(tr("SOLD"), color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
                                 ProductField("Sold at", product.stringValue("sold_at"))
                                 ProductField("Sold by", product.stringValue("sold_by_name"))
-                            } else if (manufacturer) {
-                                Button(
-                                    enabled = !busy,
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            try {
-                                                val sale = api.sell(ScanRequest(scannedCode))
-                                                saleMessage = sale.get("message")?.asString
-                                                    ?: if (sale.get("success")?.asBoolean == true) "Sale registered successfully." else "Sale could not be registered."
-                                                if (sale.get("success")?.asBoolean == true) product.addProperty("is_sold", true)
-                                            } catch (e: Exception) {
-                                                saleMessage = readableError(e)
-                                            } finally { busy = false }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(tr("Mark as sold")) }
+                            } else if (canSell) {
+                                Button(enabled = !busy, onClick = { showSaleDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(tr("Mark as sold"))
+                                }
                             }
                         } else {
                             Text(response.get("message")?.asString ?: "No product details returned.", color = Color(0xFF52627A))
