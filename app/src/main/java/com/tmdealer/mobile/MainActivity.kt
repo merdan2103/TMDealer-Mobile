@@ -353,7 +353,7 @@ private fun TMDealerApp() {
                     onLogout = { logout() }
                 )
                 "account" -> AccountPage(api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) }, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
-                "scan" -> ScanPage(api = api, retailSeller = false, onBack = { goBack() })
+                "scan" -> ScanPage(api = api, onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
@@ -1023,7 +1023,7 @@ private fun DashboardAction(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 @Composable
-private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit) {
+private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -1031,12 +1031,36 @@ private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit
     var result by remember { mutableStateOf<JsonObject?>(null) }
     var scannedCode by remember { mutableStateOf("") }
     var saleMessage by remember { mutableStateOf<String?>(null) }
+    var retailSeller by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val profileResponse = api.profiles()
+            val profiles = profileResponse.getAsJsonArray("profiles")
+            val sellerProfile = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" && it.stringValue("status") == "approved" }
+            if (sellerProfile != null) {
+                val profileId = sellerProfile.get("id")?.asLong
+                val activeId = profileResponse.get("active_profile_id")?.takeUnless { it.isJsonNull }?.asLong
+                if (profileId != null && activeId != profileId) {
+                    val request = JsonObject().apply {
+                        addProperty("action", "switch")
+                        addProperty("profile_id", profileId)
+                    }
+                    api.switchBusinessProfile(request)
+                }
+                retailSeller = true
+            }
+        } catch (_: Exception) {
+            retailSeller = false
+        }
     }
 
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
