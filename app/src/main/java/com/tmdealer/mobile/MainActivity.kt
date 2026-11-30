@@ -1140,6 +1140,10 @@ private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
                                 Text(tr("SOLD"), color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
                                 ProductField("Sold at", product.stringValue("sold_at"))
                                 ProductField("Sold by", product.stringValue("sold_by_name"))
+                            } else if (product.get("is_purchased")?.asBoolean == true) {
+                                Text(tr("Purchase confirmed"), color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
+                                ProductField("Purchased at", product.stringValue("purchased_at"))
+                                ProductField("Confirmed by", product.stringValue("purchased_by_name"))
                             } else if (retailSeller) {
                                 Button(
                                     enabled = !busy,
@@ -1158,6 +1162,27 @@ private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(tr("Mark as sold")) }
+                            } else {
+                                Button(
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val purchase = api.confirmPurchase(ScanRequest(scannedCode))
+                                                saleMessage = purchase.get("message")?.asString
+                                                    ?: if (purchase.get("success")?.asBoolean == true) "Purchase confirmed successfully." else "Purchase could not be confirmed."
+                                                if (purchase.get("success")?.asBoolean == true) {
+                                                    product.addProperty("is_purchased", true)
+                                                    product.addProperty("purchased_at", purchase.get("purchased_at")?.asString ?: "")
+                                                }
+                                            } catch (e: Exception) {
+                                                saleMessage = readableError(e)
+                                            } finally { busy = false }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(tr("I bought this product")) }
                             }
                         } else {
                             Text(response.get("message")?.asString ?: "No product details returned.", color = Color(0xFF52627A))
