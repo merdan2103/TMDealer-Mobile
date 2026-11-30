@@ -77,9 +77,9 @@ data class AccountActionRequest(
 )
 
 data class BusinessProfileDto(
-    val id: Int = 0,
+    val id: Long = 0L,
     val profile_type: String = "",
-    val manufacturer_id: Int? = null,
+    val manufacturer_id: Long? = null,
     val company_name: String = "",
     val status: String = "",
     val is_default: Int = 0,
@@ -88,7 +88,7 @@ data class BusinessProfileDto(
 )
 
 data class BrandDto(
-    val id: Int = 0,
+    val id: Long = 0L,
     val company_name: String = ""
 )
 
@@ -101,10 +101,10 @@ data class ProfilesResponse(
 
 data class ProfileActionRequest(
     val action: String,
-    val profile_id: Int? = null,
+    val profile_id: Long? = null,
     val profile_type: String? = null,
     val brand_mode: String? = null,
-    val manufacturer_id: Int? = null,
+    val manufacturer_id: Long? = null,
     val company_name: String? = null,
     val registration_number: String? = null,
     val tax_number: String? = null,
@@ -116,6 +116,8 @@ data class ProfileActionRequest(
     val new_brand_name: String? = null,
     val new_brand_registration_number: String? = null
 )
+
+data class ProfileSelectRequest(val profile_id: Long? = null, val action: String? = null)
 
 interface TmDealerApi {
     @POST("api/v1/auth/login")
@@ -159,6 +161,9 @@ interface TmDealerApi {
 
     @POST("api/v1/profiles")
     suspend fun profileAction(@Body request: ProfileActionRequest): JsonObject
+
+    @POST("api/v1/profile/select")
+    suspend fun selectProfile(@Body request: ProfileSelectRequest): JsonObject
 
     @POST("api/v1/sell")
     suspend fun sell(@Body request: ScanRequest): JsonObject
