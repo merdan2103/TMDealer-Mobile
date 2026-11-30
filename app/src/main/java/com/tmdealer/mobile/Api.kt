@@ -55,6 +55,8 @@ data class VerifyEmailRequest(val email: String, val code: String)
 data class ResendCodeRequest(val email: String)
 data class ScanRequest(val code: String)
 
+data class ProfileSwitchRequest(val profile_id: Long)
+
 data class AccountActionRequest(
     val action: String,
     val full_name: String? = null,
@@ -106,6 +108,12 @@ interface TmDealerApi {
 
     @GET("api/v1/account")
     suspend fun account(): JsonObject
+
+    @GET("api/v1/profiles")
+    suspend fun profiles(): JsonObject
+
+    @POST("api/v1/profile/select")
+    suspend fun selectProfile(@Body request: ProfileSwitchRequest): JsonObject
 
     @POST("api/v1/account")
     suspend fun accountAction(@Body request: AccountActionRequest): JsonObject
