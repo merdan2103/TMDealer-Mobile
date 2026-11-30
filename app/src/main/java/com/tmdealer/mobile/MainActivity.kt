@@ -322,7 +322,7 @@ private fun TMDealerApp() {
                     ?: approved.firstOrNull { it.is_default == 1 }
                     ?: approved.singleOrNull()
                 if (selected != null && selected.id != profileResponse.active_profile_id) {
-                    val switched = api.profileAction(ProfileActionRequest(action = "switch", profile_id = selected.id))
+                    val switched = api.selectProfile(ProfileSelectRequest(profile_id = selected.id.toLong()))
                     if (switched.get("success")?.asBoolean != true) selected = null
                 }
                 activeBusinessProfile = selected
@@ -729,7 +729,7 @@ private fun AccountPage(
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onUserUpdated: (UserDto) -> Unit,
-    onActiveProfileChanged: (BusinessProfileDto) -> Unit
+    onActiveProfileChanged: (BusinessProfileDto?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var accountData by remember { mutableStateOf<JsonObject?>(null) }
@@ -926,12 +926,12 @@ private fun AccountPage(
 private fun BusinessProfilesSection(
     api: TmDealerApi,
     user: UserDto?,
-    onActiveProfileChanged: (BusinessProfileDto) -> Unit
+    onActiveProfileChanged: (BusinessProfileDto?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var profiles by remember { mutableStateOf<List<BusinessProfileDto>>(emptyList()) }
     var brands by remember { mutableStateOf<List<BrandDto>>(emptyList()) }
-    var activeProfileId by remember { mutableStateOf<Int?>(null) }
+    var activeProfileId by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -940,7 +940,7 @@ private fun BusinessProfilesSection(
     var typeExpanded by remember { mutableStateOf(false) }
     var brandMode by remember { mutableStateOf("existing") }
     var brandExpanded by remember { mutableStateOf(false) }
-    var selectedBrandId by remember { mutableStateOf<Int?>(null) }
+    var selectedBrandId by remember { mutableStateOf<Long?>(null) }
     var companyName by remember { mutableStateOf("") }
     var registrationNumber by remember { mutableStateOf("") }
     var taxNumber by remember { mutableStateOf("") }
@@ -1009,7 +1009,7 @@ private fun BusinessProfilesSection(
                                     busy = true
                                     scope.launch {
                                         try {
-                                            val result = api.profileAction(ProfileActionRequest(action = "switch", profile_id = profile.id))
+                                            val result = api.selectProfile(ProfileSelectRequest(profile_id = profile.id.toLong()))
                                             if (result.get("success")?.asBoolean == true) {
                                                 activeProfileId = profile.id
                                                 message = "Active profile changed."
@@ -1025,6 +1025,26 @@ private fun BusinessProfilesSection(
                 }
             }
             message?.let { Text(it, color = Blue, fontSize = 13.sp) }
+            if (user?.role == "user") {
+                OutlinedButton(
+                    enabled = !busy && activeProfileId != null,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val result = api.selectProfile(ProfileSelectRequest(action = "customer"))
+                                if (result.get("success")?.asBoolean == true) {
+                                    activeProfileId = null
+                                    message = "Customer account selected."
+                                    onActiveProfileChanged(null)
+                                } else message = result.get("message")?.asString ?: "Could not switch to customer account."
+                            } catch (e: Exception) { message = readableError(e) }
+                            finally { busy = false }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(tr("Switch to customer account")) }
+            }
             Divider()
             Text(tr("Choose profile type"), color = Navy, fontWeight = FontWeight.Bold)
             Box {
