@@ -62,7 +62,7 @@ data class SaleRequest(
     val buyer_phone: String? = null
 )
 
-data class ProfileSwitchRequest(val profile_id: Long)
+data class ProfileSelectRequest(val profile_id: Long? = null, val action: String? = null)
 
 data class AccountActionRequest(
     val action: String,
@@ -123,7 +123,7 @@ interface TmDealerApi {
     suspend fun profiles(): JsonObject
 
     @POST("api/v1/profile/select")
-    suspend fun selectProfile(@Body request: ProfileSwitchRequest): JsonObject
+    suspend fun selectProfile(@Body request: ProfileSelectRequest): JsonObject
 
     @POST("api/v1/account")
     suspend fun accountAction(@Body request: AccountActionRequest): JsonObject
