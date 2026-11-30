@@ -949,60 +949,59 @@ private fun DashboardPage(
     onSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Brand()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LanguagePicker(language, onLanguageChange)
-                IconButton(onClick = onSettings) { Icon(Icons.Default.Person, contentDescription = "Account settings", tint = Navy) }
-                IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Brand()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LanguagePicker(language, onLanguageChange)
+                    IconButton(onClick = onSettings) { Icon(Icons.Default.Person, contentDescription = "Account settings", tint = Navy) }
+                    IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
+                }
             }
-        }
-        Text(tr("Welcome to TMDealer"),
-            color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-        Text(user?.full_name ?: user?.username ?: "TMDealer account", color = Color(0xFF64748B))
-        Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Person, null, tint = Blue, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(user?.email ?: "Signed in", color = Navy, fontWeight = FontWeight.Bold)
-                    Text(tr("TMDealer account"), color = Color(0xFF64748B), fontSize = 12.sp)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFFEAF4FF),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("TMDEALER · PRODUCT AUTHENTICITY"), color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Welcome to TMDealer"), color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(user?.full_name ?: user?.username ?: "TMDealer account", color = Color(0xFF52627A), fontSize = 16.sp)
+                    Text(
+                        tr(if (retailSeller) "Your Retail Seller workspace" else "Scan a product QR code to check its information and authenticity."),
+                        color = Color(0xFF52627A), fontSize = 14.sp
+                    )
+                    if (retailSeller) {
+                        Surface(color = Color(0xFFDDF8E8), shape = RoundedCornerShape(50)) {
+                            Text(tr("Approved Retail Seller"), color = Color(0xFF16834A), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            Text(tr("Quick actions"), color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
+            DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
+            DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review your account statistics"), onStats)
+            if (retailSeller) {
+                DashboardAction(Icons.Default.Verified, tr("Register a sale"), tr("Scan a product QR code and record the sale"), onScan)
+            }
+            Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(user?.full_name ?: user?.username ?: "TMDealer", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(user?.email ?: "Signed in", color = Color(0xFF64748B), fontSize = 13.sp)
+                    Text(tr(if (retailSeller) "Retail Seller account" else "Customer account"), color = Blue, fontSize = 12.sp)
                 }
             }
         }
-        Text(tr("Scan a product QR code to check its information and authenticity."), color = Color(0xFF64748B))
-        DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
-        DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
-        DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review account statistics"), onStats)
-    }
-}
-
-@Composable
-private fun ManufacturerWorkspacePage(
-    onScan: () -> Unit,
-    onHistory: () -> Unit,
-    onStats: () -> Unit,
-    onBack: () -> Unit
-) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text(tr("Manufacturer Workspace"), color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        }
-        Text(tr("Manage product verification and sales activity from one place."),
-            color = Color(0xFF64748B), fontSize = 15.sp)
-        DashboardAction(Icons.Default.QrCodeScanner, tr("Verify / Register a Sale"),
-            tr("Scan a product QR code and register its sale when eligible"), onScan)
-        DashboardAction(Icons.Default.History, tr("Product Activity"),
-            tr("Review recent product scans and verification results"), onHistory)
-        DashboardAction(Icons.Default.BarChart, tr("Performance Statistics"),
-            tr("Review your account activity and platform statistics"), onStats)
-        Surface(color = Color(0xFFE8F0FF), shape = RoundedCornerShape(16.dp)) {
-            Text(tr("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints."),
-                color = Navy, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp))
+        NavigationBar(containerColor = Color.White) {
+            NavigationBarItem(selected = true, onClick = {}, icon = { Icon(Icons.Default.Person, contentDescription = null) }, label = { Text(tr("Home")) })
+            NavigationBarItem(selected = false, onClick = onScan, icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) }, label = { Text(tr("Scan")) })
+            NavigationBarItem(selected = false, onClick = onHistory, icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text(tr("History")) })
+            NavigationBarItem(selected = false, onClick = onSettings, icon = { Icon(Icons.Default.Person, contentDescription = null) }, label = { Text(tr("Profile")) })
         }
     }
 }
