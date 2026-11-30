@@ -1143,7 +1143,6 @@ private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
                             } else if (product.get("is_purchased")?.asBoolean == true) {
                                 Text(tr("Purchase confirmed"), color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
                                 ProductField("Purchased at", product.stringValue("purchased_at"))
-                                ProductField("Confirmed by", product.stringValue("purchased_by_name"))
                             } else if (retailSeller) {
                                 Button(
                                     enabled = !busy,
