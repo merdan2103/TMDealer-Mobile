@@ -110,6 +110,9 @@ interface TmDealerApi {
     @GET("api/v1/history")
     suspend fun history(@Query("limit") limit: Int = 20, @Query("offset") offset: Int = 0): JsonObject
 
+    @GET("api/v1/purchases")
+    suspend fun purchases(@Query("limit") limit: Int = 20, @Query("offset") offset: Int = 0): JsonObject
+
     @GET("api/v1/statistics")
     suspend fun statistics(): JsonObject
 
