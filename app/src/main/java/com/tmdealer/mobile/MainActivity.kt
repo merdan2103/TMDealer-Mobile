@@ -1079,9 +1079,9 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, canSell: Boolean, 
                     busy = true
                     scope.launch {
                         try {
-                            val sale = api.sell(SaleRequest(scannedCode, retailSeller && buyerConsent, if (retailSeller && buyerConsent) buyerName.trim().ifBlank { null } else null, if (retailSeller && buyerConsent) buyerPhone.trim().ifBlank { null } else null))
+                            val sale = api.sell(SaleRequest(scannedCode, retailSeller && buyerConsent, if (retailSeller && buyerConsent) buyerName.trim().takeIf { it.isNotBlank() } else null, if (retailSeller && buyerConsent) buyerPhone.trim().takeIf { it.isNotBlank() } else null))
                             saleMessage = sale.get("message")?.asString ?: tr("Sale registered successfully.")
-                            if (sale.get("success")?.asBoolean == true) product?.addProperty("is_sold", true)
+                            if (sale.get("success")?.asBoolean == true) result?.getAsJsonObject("product")?.addProperty("is_sold", true)
                         } catch (e: Exception) { saleMessage = readableError(e) }
                         finally { busy = false; buyerConsent = false; buyerName = ""; buyerPhone = "" }
                     }
