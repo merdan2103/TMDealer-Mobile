@@ -241,6 +241,8 @@ private fun TMDealerApp() {
     }
     val page = navStack.last()
     var currentUser by remember { mutableStateOf<UserDto?>(null) }
+    var activeProfileType by remember { mutableStateOf<String?>(null) }
+    var activeProfileId by remember { mutableStateOf<Long?>(null) }
     var sessionError by remember { mutableStateOf<String?>(null) }
     var pendingEmail by remember { mutableStateOf("") }
     var appLanguage by remember {
@@ -285,7 +287,16 @@ private fun TMDealerApp() {
                     role = role,
                     status = userJson?.get("status")?.asString
                 )
-                replacePage(if (role.equals("manufacturer", true)) "manufacturer" else "user")
+                val profileResponse = api.profiles()
+                val profiles = profileResponse.getAsJsonArray("profiles")
+                val selectedId = profileResponse.get("active_profile_id")?.takeUnless { it.isJsonNull }?.asLong
+                val selectedProfile = profiles?.mapNotNull { element ->
+                    element.takeIf { it.isJsonObject }?.asJsonObject
+                }?.firstOrNull { it.get("id")?.asLong == selectedId && it.get("status")?.asString == "approved" }
+                activeProfileId = selectedProfile?.get("id")?.asLong
+                activeProfileType = selectedProfile?.get("profile_type")?.asString
+                    ?: if (role.equals("manufacturer", true)) "manufacturer" else null
+                replacePage(if (activeProfileType == "manufacturer") "manufacturer" else "user")
             } catch (e: Exception) {
                 // Preserve the saved token on temporary network/server errors.
                 // Only an explicit authentication rejection should sign the user out.
@@ -318,7 +329,7 @@ private fun TMDealerApp() {
                     onLanguageChange = { changeLanguage(it) },
                     onSignIn = { navigate("login") },
                     onProfile = {
-                        navigate(if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user")
+                        navigate(if (activeProfileType == "manufacturer" || currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user")
                     }
                 )
                 "session_error" -> Column(
@@ -335,7 +346,7 @@ private fun TMDealerApp() {
                     api = api, onBack = { goBack() }, onRegister = { navigate("register") },
                     onSuccess = { user ->
                         currentUser = user
-                        replacePage(if (user.role.equals("manufacturer", true)) "manufacturer" else "user")
+                        replacePage("checking")
                     }
                 )
                 "register" -> RegisterPage(
@@ -363,7 +374,7 @@ private fun TMDealerApp() {
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onBack = { goBack() }
                 )
-                "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
+                "scan" -> ScanPage(api = api, manufacturer = activeProfileType == "manufacturer" || currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
