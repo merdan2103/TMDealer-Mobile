@@ -387,6 +387,7 @@ private fun TMDealerApp() {
                 "user" -> DashboardPage(
                     user = currentUser, businessType = null, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
+                    onPurchases = { navigate("purchases") }, showPurchases = true,
                     onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
@@ -416,8 +417,14 @@ private fun TMDealerApp() {
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onBack = { goBack() }
                 )
-                "scan" -> ScanPage(api = api, retailSeller = activeBusinessProfile?.profile_type == "retail_seller", onBack = { goBack() })
+                "scan" -> ScanPage(
+                    api = api,
+                    retailSeller = activeBusinessProfile?.profile_type == "retail_seller",
+                    ordinaryUser = currentUser?.role == "user" && activeBusinessProfile == null,
+                    onBack = { goBack() }
+                )
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
+                "purchases" -> DataPage(title = "My purchases", loader = { api.purchases() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
             }
@@ -1194,6 +1201,8 @@ private fun DashboardPage(
     onLanguageChange: (String) -> Unit,
     onScan: () -> Unit,
     onHistory: () -> Unit,
+    onPurchases: () -> Unit = onHistory,
+    showPurchases: Boolean = false,
     onStats: () -> Unit,
     onWorkspace: () -> Unit = onStats,
     onSettings: () -> Unit,
@@ -1234,6 +1243,7 @@ private fun DashboardPage(
         }
         DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
         DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
+        if (!business && showPurchases) DashboardAction(Icons.Default.History, tr("My purchases"), tr("View products you confirmed buying"), onPurchases)
         DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review account statistics"), onStats)
     }
 }
@@ -1282,7 +1292,7 @@ private fun DashboardAction(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 @Composable
-private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit) {
+private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, ordinaryUser: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -1293,9 +1303,79 @@ private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
+    var showSaleDialog by remember { mutableStateOf(false) }
+    var buyerConsent by remember { mutableStateOf<Boolean?>(null) }
+    var buyerName by remember { mutableStateOf("") }
+    var buyerPhone by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
+    }
+
+    if (showSaleDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showSaleDialog = false },
+            title = { Text(tr("Confirm sale")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Did the buyer agree to provide their details?"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = buyerConsent == true, onClick = { buyerConsent = true })
+                        Text(tr("Yes, buyer agrees"))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = buyerConsent == false, onClick = {
+                            buyerConsent = false
+                            buyerName = ""
+                            buyerPhone = ""
+                        })
+                        Text(tr("No, register anonymously"))
+                    }
+                    if (buyerConsent == true) {
+                        OutlinedTextField(value = buyerName, onValueChange = { buyerName = it },
+                            label = { Text(tr("Buyer name")) }, singleLine = true)
+                        OutlinedTextField(value = buyerPhone, onValueChange = { buyerPhone = it },
+                            label = { Text(tr("Buyer phone")) }, singleLine = true)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && buyerConsent != null &&
+                        (buyerConsent == false || buyerName.isNotBlank() || buyerPhone.isNotBlank()),
+                    onClick = {
+                        val consent = buyerConsent ?: return@TextButton
+                        showSaleDialog = false
+                        busy = true
+                        val request = SaleRequest(
+                            code = scannedCode,
+                            buyer_consent = consent,
+                            buyer_name = buyerName.trim().takeIf { consent && it.isNotBlank() },
+                            buyer_phone = buyerPhone.trim().takeIf { consent && it.isNotBlank() }
+                        )
+                        scope.launch {
+                            try {
+                                val sale = api.sell(request)
+                                saleMessage = sale.get("message")?.asString ?: "Sale could not be registered."
+                                if (sale.get("success")?.asBoolean == true) {
+                                    result?.getAsJsonObject("product")?.addProperty("is_sold", true)
+                                }
+                            } catch (e: Exception) {
+                                saleMessage = readableError(e)
+                            } finally {
+                                busy = false
+                                buyerConsent = null
+                                buyerName = ""
+                                buyerPhone = ""
+                            }
+                        }
+                    }
+                ) { Text(tr("Register sale")) }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showSaleDialog = false }) { Text(tr("Cancel")) }
+            }
+        )
     }
 
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1322,7 +1402,9 @@ private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit
                             try {
                                 val response = api.scan(ScanRequest(code))
                                 result = response
-                                if (response.get("success")?.asBoolean == false || response.get("found")?.asBoolean == false) error = response.get("message")?.asString ?: "Product not found."
+                                if (response.get("success")?.asBoolean == false || response.get("found")?.asBoolean == false) {
+                                    error = response.get("message")?.asString ?: "Product not found."
+                                }
                             } catch (e: Exception) { error = readableError(e) }
                             finally { busy = false }
                         }
@@ -1360,24 +1442,29 @@ private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit
                                 Text(tr("SOLD"), color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
                                 ProductField("Sold at", product.stringValue("sold_at"))
                                 ProductField("Sold by", product.stringValue("sold_by_name"))
-                            } else if (retailSeller) {
-                                Button(
-                                    enabled = !busy,
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            try {
-                                                val sale = api.sell(ScanRequest(scannedCode))
-                                                saleMessage = sale.get("message")?.asString
-                                                    ?: if (sale.get("success")?.asBoolean == true) "Sale registered successfully." else "Sale could not be registered."
-                                                if (sale.get("success")?.asBoolean == true) product.addProperty("is_sold", true)
-                                            } catch (e: Exception) {
-                                                saleMessage = readableError(e)
-                                            } finally { busy = false }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(tr("Mark as sold")) }
+                            }
+                            if (retailSeller && product.get("is_sold")?.asBoolean != true) {
+                                Button(enabled = !busy, onClick = {
+                                    buyerConsent = null
+                                    buyerName = ""
+                                    buyerPhone = ""
+                                    showSaleDialog = true
+                                }, modifier = Modifier.fillMaxWidth()) { Text(tr("Register sale")) }
+                            }
+                            if (ordinaryUser) {
+                                Button(enabled = !busy, onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            val purchase = api.purchase(PurchaseRequest(scannedCode))
+                                            saleMessage = purchase.get("message")?.asString ?: "Purchase confirmation failed."
+                                        } catch (e: Exception) {
+                                            saleMessage = readableError(e)
+                                        } finally { busy = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(tr("I bought this product"))
+                                }
                             }
                         } else {
                             Text(response.get("message")?.asString ?: "No product details returned.", color = Color(0xFF52627A))
@@ -1385,9 +1472,12 @@ private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit
                         saleMessage?.let { Text(it, color = Blue, fontSize = 13.sp) }
                     }
                 }
-                Button(onClick = { result = null; error = null; saleMessage = null; scanning = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(tr("Scan Another Product"))
-                }
+                Button(onClick = {
+                    result = null
+                    error = null
+                    saleMessage = null
+                    scanning = true
+                }, modifier = Modifier.fillMaxWidth()) { Text(tr("Scan Another Product")) }
             }
         }
     }
@@ -1422,6 +1512,26 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DataMetric(tr("Not found"), stats.stringValue("not_found_scans") ?: "0", Modifier.weight(1f))
                     DataMetric(tr("Last scan"), stats.stringValue("last_scanned_at") ?: "—", Modifier.weight(1f))
+                }
+            }
+            title == "My purchases" && data != null -> {
+                val items = data!!.getAsJsonArray("items")
+                if (items == null || items.size() == 0) {
+                    Text(tr("No purchases yet."), color = Color(0xFF64748B))
+                } else {
+                    items.forEach { element ->
+                        val item = element.asJsonObject
+                        Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(item.stringValue("product_name") ?: item.stringValue("code_value") ?: "Purchased product",
+                                    color = Navy, fontWeight = FontWeight.Bold)
+                                ProductField("Model", item.stringValue("model"))
+                                ProductField("Manufacturer", item.stringValue("manufacturer_name"))
+                                ProductField("Code", item.stringValue("code_value"))
+                                ProductField("Purchase date", item.stringValue("purchased_at"))
+                            }
+                        }
+                    }
                 }
             }
             title == "Scan History" && data != null -> {
