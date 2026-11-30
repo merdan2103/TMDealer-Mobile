@@ -55,6 +55,19 @@ data class VerifyEmailRequest(val email: String, val code: String)
 data class ResendCodeRequest(val email: String)
 data class ScanRequest(val code: String)
 
+data class BusinessProfileRequest(
+    val action: String = "apply",
+    val profile_type: String = "retail_seller",
+    val company_name: String,
+    val registration_number: String? = null,
+    val tax_number: String? = null,
+    val country: String = "Turkmenistan",
+    val address: String? = null,
+    val contact_person: String? = null,
+    val email: String? = null,
+    val phone: String? = null
+)
+
 data class AccountActionRequest(
     val action: String,
     val full_name: String? = null,
@@ -112,6 +125,18 @@ interface TmDealerApi {
 
     @POST("api/v1/sell")
     suspend fun sell(@Body request: ScanRequest): JsonObject
+
+    @POST("api/v1/purchase")
+    suspend fun confirmPurchase(@Body request: ScanRequest): JsonObject
+
+    @GET("api/v1/profiles")
+    suspend fun profiles(): JsonObject
+
+    @POST("api/v1/profiles")
+    suspend fun applyBusinessProfile(@Body request: BusinessProfileRequest): JsonObject
+
+    @POST("api/v1/profiles")
+    suspend fun switchBusinessProfile(@Body request: JsonObject): JsonObject
 }
 
 object TokenStorage {

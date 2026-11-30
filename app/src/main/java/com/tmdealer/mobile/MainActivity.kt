@@ -170,7 +170,7 @@ private val appTranslations = mapOf(
     "PRODUCT IDENTIFICATION PLATFORM" to listOf("PRODUCT IDENTIFICATION PLATFORM", "ПЛАТФОРМА ИДЕНТИФИКАЦИИ ПРОДУКЦИИ", "ÖNÜM ÖZLEŞDIRIŞ PLATFORMASY"),
     "Trust Every Product" to listOf("Trust Every Product", "Доверяйте каждому товару", "Her önüme ynanyň"),
     "Verify with TMDealer" to listOf("Verify with TMDealer", "Проверяйте с TMDealer", "TMDealer bilen barlaň"),
-    "Identify products, verify authenticity and connect manufacturers with customers through one simple platform." to listOf("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.", "Идентифицируйте товары, проверяйте подлинность и связывайте производителей с покупателями на одной платформе.", "Önümleri anyklaň, hakykylygyny barlaň we öndürijileri müşderiler bilen bir platformada birleşdiriň."),
+    "Verify product authenticity, view product information and record retail sales through one simple app." to listOf("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.", "Идентифицируйте товары, проверяйте подлинность и связывайте производителей с покупателями на одной платформе.", "Önümleri anyklaň, hakykylygyny barlaň we öndürijileri müşderiler bilen bir platformada birleşdiriň."),
     "Scan • Verify • Trust" to listOf("Scan • Verify • Trust", "Сканируй • Проверяй • Доверяй", "Skanirle • Barla • Ynan"),
     "Product information at your fingertips" to listOf("Product information at your fingertips", "Информация о товаре всегда под рукой", "Önüm barada maglumat elýeterli"),
     "One platform. More confidence." to listOf("One platform. More confidence.", "Одна платформа. Больше уверенности.", "Bir platforma. Has köp ynam."),
@@ -285,7 +285,7 @@ private fun TMDealerApp() {
                     role = role,
                     status = userJson?.get("status")?.asString
                 )
-                replacePage(if (role.equals("manufacturer", true)) "manufacturer" else "user")
+                replacePage("user")
             } catch (e: Exception) {
                 // Preserve the saved token on temporary network/server errors.
                 // Only an explicit authentication rejection should sign the user out.
@@ -318,7 +318,7 @@ private fun TMDealerApp() {
                     onLanguageChange = { changeLanguage(it) },
                     onSignIn = { navigate("login") },
                     onProfile = {
-                        navigate(if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user")
+                        navigate("user")
                     }
                 )
                 "session_error" -> Column(
@@ -335,7 +335,7 @@ private fun TMDealerApp() {
                     api = api, onBack = { goBack() }, onRegister = { navigate("register") },
                     onSuccess = { user ->
                         currentUser = user
-                        replacePage(if (user.role.equals("manufacturer", true)) "manufacturer" else "user")
+                        replacePage("user")
                     }
                 )
                 "register" -> RegisterPage(
@@ -347,23 +347,13 @@ private fun TMDealerApp() {
                     onVerified = { replacePage("login") }
                 )
                 "user" -> DashboardPage(
-                    user = currentUser, manufacturer = false, language = appLanguage, onLanguageChange = { changeLanguage(it) },
+                    api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
-                "manufacturer" -> DashboardPage(
-                    user = currentUser, manufacturer = true, language = appLanguage, onLanguageChange = { changeLanguage(it) },
-                    onScan = { navigate("scan") }, onHistory = { navigate("history") },
-                    onStats = { navigate("stats") }, onWorkspace = { navigate("workspace") }, onSettings = { navigate("account") },
-                    onLogout = { logout() }
-                )
                 "account" -> AccountPage(api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) }, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
-                "workspace" -> ManufacturerWorkspacePage(
-                    onScan = { navigate("scan") }, onHistory = { navigate("history") },
-                    onStats = { navigate("stats") }, onBack = { goBack() }
-                )
-                "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
+                "scan" -> ScanPage(api = api, onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
@@ -452,10 +442,10 @@ private fun LandingPage(
                     tr("Reliable product information"), Color(0xFF0D9B83), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                LandingFeatureCard(Icons.Default.Factory, tr("For Manufacturers"),
-                    tr("Manage products and QR codes"), Color(0xFF8755D9), Modifier.weight(1f))
-                LandingFeatureCard(Icons.Default.Person, tr("Easy to Use"),
-                    tr("Everything in one app"), Color(0xFFE18A25), Modifier.weight(1f))
+                LandingFeatureCard(Icons.Default.Person, tr("For customers"),
+                    tr("Check product authenticity"), Color(0xFF0D9B83), Modifier.weight(1f))
+                LandingFeatureCard(Icons.Default.Verified, tr("For Retail Sellers"),
+                    tr("Register product sales"), Color(0xFF155EEF), Modifier.weight(1f))
             }
         Text(tr("© TMDealer • Product Identification Platform"), color = Color(0xFF718096),
             fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -771,8 +761,13 @@ private fun AccountPage(
     }
 
     LaunchedEffect(Unit) {
-        try { applySnapshot(api.account()) }
-        catch (e: Exception) { error = accountReadableError(e) }
+        try {
+            applySnapshot(api.account())
+            val profilesResponse = api.profiles()
+            val profiles = profilesResponse.getAsJsonArray("profiles")
+            application = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" }
+        } catch (e: Exception) { error = accountReadableError(e) }
         finally { loading = false }
     }
 
@@ -852,56 +847,72 @@ private fun AccountPage(
                 }, modifier = Modifier.fillMaxWidth()) { Text(tr("Confirm email change")) }
             }
 
-            if (!user?.role.equals("admin", true)) {
-                AccountSection(tr("Manufacturer application")) {
+            if (user?.role.equals("user", true)) {
+                AccountSection(tr("Retail Seller application")) {
                     val appStatus = application?.stringValue("status")
-                    when {
-                        appStatus == "pending" -> Text(tr("Your application is under review."), color = Blue, fontWeight = FontWeight.SemiBold)
-                        appStatus == "approved" || user?.role.equals("manufacturer", true) ->
-                            Text(tr("Your manufacturer application has been approved."), color = Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
-                        appStatus == "rejected" -> {
+                    when (appStatus) {
+                        "pending" -> Text(tr("Your Retail Seller application is under review."), color = Blue, fontWeight = FontWeight.SemiBold)
+                        "approved" -> Text(tr("Your Retail Seller profile has been approved."), color = Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
+                        "rejected" -> {
                             Text(tr("Your application was rejected."), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             ProductField("Reason for rejection", application?.stringValue("rejection_reason"))
                         }
                     }
                     if (appStatus == null || appStatus == "rejected") {
-                        Text(tr("Company details"), color = Navy, fontWeight = FontWeight.Bold)
+                        Text(tr("Retail business details"), color = Navy, fontWeight = FontWeight.Bold)
                         OutlinedTextField(companyName, { companyName = it }, label = { Text(tr("Company name *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text(tr("Registration number *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(taxNumber, { taxNumber = it }, label = { Text(tr("Tax number (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(country, { country = it }, label = { Text(tr("Country *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(companyAddress, { companyAddress = it }, label = { Text(tr("Company address (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(contactPerson, { contactPerson = it }, label = { Text(tr("Contact person *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(companyEmail, { companyEmail = it }, label = { Text(tr("Company email (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                        OutlinedTextField(companyPhone, { companyPhone = it }, label = { Text(tr("Company phone (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                        OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text(tr("Registration number (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(country, { country = it }, label = { Text(tr("Country")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyAddress, { companyAddress = it }, label = { Text(tr("Business address (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(contactPerson, { contactPerson = it }, label = { Text(tr("Contact person")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyEmail, { companyEmail = it }, label = { Text(tr("Business email (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        OutlinedTextField(companyPhone, { companyPhone = it }, label = { Text(tr("Business phone (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                         Button(enabled = !busy, onClick = {
-                            when {
-                                companyName.isBlank() || registrationNumber.isBlank() || country.isBlank() || contactPerson.isBlank() ->
-                                    { message = "Fill in all required fields marked with *."; messageError = true }
-                                companyEmail.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(companyEmail).matches() ->
-                                    { message = "Enter a valid company email address."; messageError = true }
-                                else -> sendAction(AccountActionRequest(
-                                    action = "submit_manufacturer_application",
-                                    company_name = companyName.trim(), registration_number = registrationNumber.trim(),
-                                    tax_number = taxNumber.trim(), country = country.trim(), address = companyAddress.trim(),
-                                    contact_person = contactPerson.trim(), email = companyEmail.trim(), phone = companyPhone.trim()
-                                ))
+                            if (companyName.isBlank()) {
+                                message = "Enter your company or store name."
+                                messageError = true
+                            } else if (companyEmail.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(companyEmail).matches()) {
+                                message = "Enter a valid business email address."
+                                messageError = true
+                            } else {
+                                busy = true
+                                message = null
+                                scope.launch {
+                                    try {
+                                        val response = api.applyBusinessProfile(BusinessProfileRequest(
+                                            company_name = companyName.trim(),
+                                            registration_number = registrationNumber.trim().ifBlank { null },
+                                            country = country.trim().ifBlank { "Turkmenistan" },
+                                            address = companyAddress.trim().ifBlank { null },
+                                            contact_person = contactPerson.trim().ifBlank { user?.full_name },
+                                            email = companyEmail.trim().ifBlank { user?.email },
+                                            phone = companyPhone.trim().ifBlank { user?.phone }
+                                        ))
+                                        message = response.get("message")?.asString ?: "Application submitted for review."
+                                        messageError = response.get("success")?.asBoolean != true
+                                        if (!messageError) {
+                                            val profilesResponse = api.profiles()
+                                            val profiles = profilesResponse.getAsJsonArray("profiles")
+                                            application = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                                                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" }
+                                        }
+                                    } catch (e: Exception) {
+                                        message = accountReadableError(e)
+                                        messageError = true
+                                    } finally { busy = false }
+                                }
                             }
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (appStatus == "rejected") "Update and resubmit" else "Submit application")
+                            Text(if (appStatus == "rejected") tr("Update and resubmit") else tr("Submit Retail Seller application"))
                         }
-                        Text("Fields marked * are required. Applications are reviewed by the TMDealer administrator.",
+                        Text(tr("Only Retail Seller applications are available in the mobile app. Manufacturer and Dealer applications must be submitted through the website."),
                             color = Color(0xFF64748B), fontSize = 12.sp)
                     } else {
                         application?.let { app ->
                             ProductField("Company name", app.stringValue("company_name"))
-                            ProductField("Registration number", app.stringValue("registration_number"))
-                            ProductField("Tax number", app.stringValue("tax_number"))
                             ProductField("Country", app.stringValue("country"))
-                            ProductField("Company address", app.stringValue("address"))
+                            ProductField("Business address", app.stringValue("address"))
                             ProductField("Contact person", app.stringValue("contact_person"))
-                            ProductField("Company email", app.stringValue("email"))
-                            ProductField("Company phone", app.stringValue("phone"))
                         }
                     }
                 }
@@ -927,76 +938,86 @@ private fun AccountSection(title: String, content: @Composable ColumnScope.() ->
 
 @Composable
 private fun DashboardPage(
+    api: TmDealerApi,
     user: UserDto?,
-    manufacturer: Boolean,
     language: String,
     onLanguageChange: (String) -> Unit,
     onScan: () -> Unit,
     onHistory: () -> Unit,
     onStats: () -> Unit,
-    onWorkspace: () -> Unit = onStats,
     onSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Brand()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LanguagePicker(language, onLanguageChange)
-                IconButton(onClick = onSettings) { Icon(Icons.Default.Person, contentDescription = "Account settings", tint = Navy) }
-                IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
+    var retailSeller by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try {
+            val response = api.profiles()
+            val profiles = response.getAsJsonArray("profiles")
+            val approved = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" && it.stringValue("status") == "approved" }
+            if (approved != null) {
+                val id = approved.get("id")?.asLong
+                val active = response.get("active_profile_id")?.takeUnless { it.isJsonNull }?.asLong
+                if (id != null && active != id) {
+                    api.switchBusinessProfile(JsonObject().apply { addProperty("action", "switch"); addProperty("profile_id", id) })
+                }
+                retailSeller = true
             }
-        }
-        Text(tr(if (manufacturer) "Manufacturer Dashboard" else "Welcome to TMDealer"),
-            color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-        Text(user?.full_name ?: user?.username ?: "TMDealer account", color = Color(0xFF64748B))
-        Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Person, null, tint = Blue, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(user?.email ?: "Signed in", color = Navy, fontWeight = FontWeight.Bold)
-                    Text(tr(if (manufacturer) "Manufacturer account" else "Customer account"), color = Color(0xFF64748B), fontSize = 12.sp)
+        } catch (_: Exception) { retailSeller = false }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Brand()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LanguagePicker(language, onLanguageChange)
+                    IconButton(onClick = onSettings) { Icon(Icons.Default.Person, contentDescription = "Account settings", tint = Navy) }
+                    IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFFEAF4FF),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("TMDEALER · PRODUCT AUTHENTICITY"), color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Welcome to TMDealer"), color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(user?.full_name ?: user?.username ?: "TMDealer account", color = Color(0xFF52627A), fontSize = 16.sp)
+                    Text(
+                        tr(if (retailSeller) "Your Retail Seller workspace" else "Scan a product QR code to check its information and authenticity."),
+                        color = Color(0xFF52627A), fontSize = 14.sp
+                    )
+                    if (retailSeller) {
+                        Surface(color = Color(0xFFDDF8E8), shape = RoundedCornerShape(50)) {
+                            Text(tr("Approved Retail Seller"), color = Color(0xFF16834A), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            Text(tr("Quick actions"), color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
+            DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
+            DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review your account statistics"), onStats)
+            if (retailSeller) {
+                DashboardAction(Icons.Default.Verified, tr("Register a sale"), tr("Scan a product QR code and record the sale"), onScan)
+            }
+            Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(user?.full_name ?: user?.username ?: "TMDealer", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(user?.email ?: "Signed in", color = Color(0xFF64748B), fontSize = 13.sp)
+                    Text(tr(if (retailSeller) "Retail Seller account" else "Customer account"), color = Blue, fontSize = 12.sp)
                 }
             }
         }
-        if (manufacturer) {
-            Text(tr("Manage your product activity and review platform statistics."), color = Color(0xFF64748B))
-            DashboardAction(Icons.Default.Factory, tr("Manufacturer workspace"), tr("Product and account tools"), onWorkspace)
-        } else {
-            Text(tr("Scan a product QR code to check its information and authenticity."), color = Color(0xFF64748B))
-        }
-        DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
-        DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
-        DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review account statistics"), onStats)
-    }
-}
-
-@Composable
-private fun ManufacturerWorkspacePage(
-    onScan: () -> Unit,
-    onHistory: () -> Unit,
-    onStats: () -> Unit,
-    onBack: () -> Unit
-) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text(tr("Manufacturer Workspace"), color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        }
-        Text(tr("Manage product verification and sales activity from one place."),
-            color = Color(0xFF64748B), fontSize = 15.sp)
-        DashboardAction(Icons.Default.QrCodeScanner, tr("Verify / Register a Sale"),
-            tr("Scan a product QR code and register its sale when eligible"), onScan)
-        DashboardAction(Icons.Default.History, tr("Product Activity"),
-            tr("Review recent product scans and verification results"), onHistory)
-        DashboardAction(Icons.Default.BarChart, tr("Performance Statistics"),
-            tr("Review your account activity and platform statistics"), onStats)
-        Surface(color = Color(0xFFE8F0FF), shape = RoundedCornerShape(16.dp)) {
-            Text(tr("Product creation and editing are not connected to a manufacturer API yet. This workspace currently uses the available verification, sale, history and statistics endpoints."),
-                color = Navy, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp))
+        NavigationBar(containerColor = Color.White) {
+            NavigationBarItem(selected = true, onClick = {}, icon = { Icon(Icons.Default.Person, contentDescription = null) }, label = { Text(tr("Home")) })
+            NavigationBarItem(selected = false, onClick = onScan, icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) }, label = { Text(tr("Scan")) })
+            NavigationBarItem(selected = false, onClick = onHistory, icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text(tr("History")) })
+            NavigationBarItem(selected = false, onClick = onSettings, icon = { Icon(Icons.Default.Person, contentDescription = null) }, label = { Text(tr("Profile")) })
         }
     }
 }
@@ -1017,7 +1038,7 @@ private fun DashboardAction(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 @Composable
-private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit) {
+private fun ScanPage(api: TmDealerApi, onBack: () -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -1025,12 +1046,36 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
     var result by remember { mutableStateOf<JsonObject?>(null) }
     var scannedCode by remember { mutableStateOf("") }
     var saleMessage by remember { mutableStateOf<String?>(null) }
+    var retailSeller by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val profileResponse = api.profiles()
+            val profiles = profileResponse.getAsJsonArray("profiles")
+            val sellerProfile = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" && it.stringValue("status") == "approved" }
+            if (sellerProfile != null) {
+                val profileId = sellerProfile.get("id")?.asLong
+                val activeId = profileResponse.get("active_profile_id")?.takeUnless { it.isJsonNull }?.asLong
+                if (profileId != null && activeId != profileId) {
+                    val request = JsonObject().apply {
+                        addProperty("action", "switch")
+                        addProperty("profile_id", profileId)
+                    }
+                    api.switchBusinessProfile(request)
+                }
+                retailSeller = true
+            }
+        } catch (_: Exception) {
+            retailSeller = false
+        }
     }
 
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1095,7 +1140,10 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                                 Text(tr("SOLD"), color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
                                 ProductField("Sold at", product.stringValue("sold_at"))
                                 ProductField("Sold by", product.stringValue("sold_by_name"))
-                            } else if (manufacturer) {
+                            } else if (product.get("is_purchased")?.asBoolean == true) {
+                                Text(tr("Purchase confirmed"), color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
+                                ProductField("Purchased at", product.stringValue("purchased_at"))
+                            } else if (retailSeller) {
                                 Button(
                                     enabled = !busy,
                                     onClick = {
@@ -1113,6 +1161,27 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(tr("Mark as sold")) }
+                            } else {
+                                Button(
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val purchase = api.confirmPurchase(ScanRequest(scannedCode))
+                                                saleMessage = purchase.get("message")?.asString
+                                                    ?: if (purchase.get("success")?.asBoolean == true) "Purchase confirmed successfully." else "Purchase could not be confirmed."
+                                                if (purchase.get("success")?.asBoolean == true) {
+                                                    product.addProperty("is_purchased", true)
+                                                    product.addProperty("purchased_at", purchase.get("purchased_at")?.asString ?: "")
+                                                }
+                                            } catch (e: Exception) {
+                                                saleMessage = readableError(e)
+                                            } finally { busy = false }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(tr("I bought this product")) }
                             }
                         } else {
                             Text(response.get("message")?.asString ?: "No product details returned.", color = Color(0xFF52627A))
