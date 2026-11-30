@@ -54,6 +54,12 @@ data class RegisterRequest(
 data class VerifyEmailRequest(val email: String, val code: String)
 data class ResendCodeRequest(val email: String)
 data class ScanRequest(val code: String)
+data class SaleRequest(
+    val code: String,
+    val buyer_consent: Boolean,
+    val buyer_name: String? = null,
+    val buyer_phone: String? = null
+)
 
 data class ProfileSwitchRequest(val profile_id: Long)
 
@@ -119,7 +125,7 @@ interface TmDealerApi {
     suspend fun accountAction(@Body request: AccountActionRequest): JsonObject
 
     @POST("api/v1/sell")
-    suspend fun sell(@Body request: ScanRequest): JsonObject
+    suspend fun sell(@Body request: SaleRequest): JsonObject
 }
 
 object TokenStorage {
