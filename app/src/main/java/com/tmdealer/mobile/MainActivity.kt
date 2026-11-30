@@ -371,7 +371,7 @@ private fun TMDealerApp() {
                     onStats = { navigate("stats") }, onWorkspace = { navigate("workspace") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
-                "account" -> AccountPage(api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) }, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
+                "account" -> AccountPage(api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) }, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it }, onProfileChanged = { activeProfileType = it })
                 "workspace" -> ManufacturerWorkspacePage(
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onBack = { goBack() }
@@ -689,10 +689,13 @@ private fun AccountPage(
     onLanguageChange: (String) -> Unit,
     onBack: () -> Unit,
     onLogout: () -> Unit,
-    onUserUpdated: (UserDto) -> Unit
+    onUserUpdated: (UserDto) -> Unit,
+    onProfileChanged: (String?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var accountData by remember { mutableStateOf<JsonObject?>(null) }
+    var businessProfiles by remember { mutableStateOf<com.google.gson.JsonArray?>(null) }
+    var selectedProfileId by remember { mutableStateOf<Long?>(null) }
     var application by remember { mutableStateOf<JsonObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
@@ -785,8 +788,12 @@ private fun AccountPage(
     }
 
     LaunchedEffect(Unit) {
-        try { applySnapshot(api.account()) }
-        catch (e: Exception) { error = accountReadableError(e) }
+        try {
+            applySnapshot(api.account())
+            val profileResponse = api.profiles()
+            businessProfiles = profileResponse.getAsJsonArray("profiles")
+            selectedProfileId = profileResponse.get("active_profile_id")?.takeUnless { it.isJsonNull }?.asLong
+        } catch (e: Exception) { error = accountReadableError(e) }
         finally { loading = false }
     }
 
@@ -813,6 +820,57 @@ private fun AccountPage(
             }) { Text(tr("Retry")) }
         } else {
             message?.let { Text(it, color = if (messageError) MaterialTheme.colorScheme.error else Color(0xFF16834A), fontSize = 13.sp) }
+
+            AccountSection("Business profiles") {
+                Text("Select an approved business profile or return to your customer account.", color = Color(0xFF64748B), fontSize = 12.sp)
+                businessProfiles?.forEach { element ->
+                    if (element.isJsonObject) {
+                        val profile = element.asJsonObject
+                        val id = profile.get("id")?.asLong ?: 0L
+                        val type = profile.stringValue("profile_type") ?: "business"
+                        val company = profile.stringValue("company_name") ?: ""
+                        val status = profile.stringValue("status") ?: ""
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(type.replace('_', ' ').replaceFirstChar { it.uppercase() } + " — " + company, color = Navy, fontWeight = FontWeight.SemiBold)
+                                Text(status, color = Color(0xFF64748B), fontSize = 12.sp)
+                            }
+                            if (status == "approved") {
+                                OutlinedButton(enabled = !busy && selectedProfileId != id, onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            val result = api.selectProfile(ProfileSelectRequest(profile_id = id))
+                                            if (result.get("success")?.asBoolean == true) {
+                                                selectedProfileId = id
+                                                onProfileChanged(type)
+                                                message = "Business profile selected."
+                                                messageError = false
+                                            } else { message = result.get("message")?.asString ?: "Unable to select profile."; messageError = true }
+                                        } catch (e: Exception) { message = readableError(e); messageError = true }
+                                        finally { busy = false }
+                                    }
+                                }) { Text(if (selectedProfileId == id) "Active" else "Select") }
+                            }
+                        }
+                    }
+                }
+                OutlinedButton(enabled = !busy && selectedProfileId != null, onClick = {
+                    busy = true
+                    scope.launch {
+                        try {
+                            val result = api.selectProfile(ProfileSelectRequest(action = "customer"))
+                            if (result.get("success")?.asBoolean == true) {
+                                selectedProfileId = null
+                                onProfileChanged(null)
+                                message = "Customer account selected."
+                                messageError = false
+                            } else { message = result.get("message")?.asString ?: "Unable to switch account."; messageError = true }
+                        } catch (e: Exception) { message = readableError(e); messageError = true }
+                        finally { busy = false }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Switch to customer account") }
+            }
 
             AccountSection(tr("Profile")) {
                 ProductField("Username", user?.username)
