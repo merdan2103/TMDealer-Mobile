@@ -102,7 +102,7 @@ data class BrandDto(
 data class ProfilesResponse(
     val success: Boolean = false,
     val profiles: List<BusinessProfileDto> = emptyList(),
-    val active_profile_id: Int? = null,
+    val active_profile_id: Long? = null,
     val available_brands: List<BrandDto> = emptyList()
 )
 
