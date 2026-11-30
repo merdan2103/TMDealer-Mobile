@@ -362,7 +362,8 @@ private fun TMDealerApp() {
                 "user" -> DashboardPage(
                     user = currentUser, manufacturer = false, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
-                    onPurchases = { navigate("purchases") }, onStats = { navigate("stats") }, onSettings = { navigate("account") },
+                    onPurchases = { navigate("purchases") }, showPurchases = activeProfileType == null,
+                    onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
                 "manufacturer" -> DashboardPage(
@@ -1006,6 +1007,7 @@ private fun DashboardPage(
     onScan: () -> Unit,
     onHistory: () -> Unit,
     onPurchases: () -> Unit = onHistory,
+    showPurchases: Boolean = true,
     onStats: () -> Unit,
     onWorkspace: () -> Unit = onStats,
     onSettings: () -> Unit,
@@ -1042,7 +1044,7 @@ private fun DashboardPage(
         }
         DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
         DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
-        if (!manufacturer) DashboardAction(Icons.Default.History, tr("My purchases"), tr("View products you confirmed buying"), onPurchases)
+        if (!manufacturer && showPurchases) DashboardAction(Icons.Default.History, tr("My purchases"), tr("View products you confirmed buying"), onPurchases)
         DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review account statistics"), onStats)
     }
 }
