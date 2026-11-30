@@ -347,7 +347,7 @@ private fun TMDealerApp() {
                     onVerified = { replacePage("login") }
                 )
                 "user" -> DashboardPage(
-                    user = currentUser, retailSeller = false, language = appLanguage, onLanguageChange = { changeLanguage(it) },
+                    api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
@@ -938,8 +938,8 @@ private fun AccountSection(title: String, content: @Composable ColumnScope.() ->
 
 @Composable
 private fun DashboardPage(
+    api: TmDealerApi,
     user: UserDto?,
-    retailSeller: Boolean,
     language: String,
     onLanguageChange: (String) -> Unit,
     onScan: () -> Unit,
@@ -948,6 +948,23 @@ private fun DashboardPage(
     onSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
+    var retailSeller by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try {
+            val response = api.profiles()
+            val profiles = response.getAsJsonArray("profiles")
+            val approved = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" && it.stringValue("status") == "approved" }
+            if (approved != null) {
+                val id = approved.get("id")?.asLong
+                val active = response.get("active_profile_id")?.takeUnless { it.isJsonNull }?.asLong
+                if (id != null && active != id) {
+                    api.switchBusinessProfile(JsonObject().apply { addProperty("action", "switch"); addProperty("profile_id", id) })
+                }
+                retailSeller = true
+            }
+        } catch (_: Exception) { retailSeller = false }
+    }
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
