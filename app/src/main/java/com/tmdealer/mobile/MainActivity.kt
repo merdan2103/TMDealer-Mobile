@@ -170,7 +170,7 @@ private val appTranslations = mapOf(
     "PRODUCT IDENTIFICATION PLATFORM" to listOf("PRODUCT IDENTIFICATION PLATFORM", "ПЛАТФОРМА ИДЕНТИФИКАЦИИ ПРОДУКЦИИ", "ÖNÜM ÖZLEŞDIRIŞ PLATFORMASY"),
     "Trust Every Product" to listOf("Trust Every Product", "Доверяйте каждому товару", "Her önüme ynanyň"),
     "Verify with TMDealer" to listOf("Verify with TMDealer", "Проверяйте с TMDealer", "TMDealer bilen barlaň"),
-    "Identify products, verify authenticity and connect manufacturers with customers through one simple platform." to listOf("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.", "Идентифицируйте товары, проверяйте подлинность и связывайте производителей с покупателями на одной платформе.", "Önümleri anyklaň, hakykylygyny barlaň we öndürijileri müşderiler bilen bir platformada birleşdiriň."),
+    "Verify product authenticity, view product information and record retail sales through one simple app." to listOf("Identify products, verify authenticity and connect manufacturers with customers through one simple platform.", "Идентифицируйте товары, проверяйте подлинность и связывайте производителей с покупателями на одной платформе.", "Önümleri anyklaň, hakykylygyny barlaň we öndürijileri müşderiler bilen bir platformada birleşdiriň."),
     "Scan • Verify • Trust" to listOf("Scan • Verify • Trust", "Сканируй • Проверяй • Доверяй", "Skanirle • Barla • Ynan"),
     "Product information at your fingertips" to listOf("Product information at your fingertips", "Информация о товаре всегда под рукой", "Önüm barada maglumat elýeterli"),
     "One platform. More confidence." to listOf("One platform. More confidence.", "Одна платформа. Больше уверенности.", "Bir platforma. Has köp ynam."),
@@ -442,10 +442,10 @@ private fun LandingPage(
                     tr("Reliable product information"), Color(0xFF0D9B83), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                LandingFeatureCard(Icons.Default.Factory, tr("For Manufacturers"),
-                    tr("Manage products and QR codes"), Color(0xFF8755D9), Modifier.weight(1f))
-                LandingFeatureCard(Icons.Default.Person, tr("Easy to Use"),
-                    tr("Everything in one app"), Color(0xFFE18A25), Modifier.weight(1f))
+                LandingFeatureCard(Icons.Default.Person, tr("For customers"),
+                    tr("Check product authenticity"), Color(0xFF0D9B83), Modifier.weight(1f))
+                LandingFeatureCard(Icons.Default.Verified, tr("For Retail Sellers"),
+                    tr("Register product sales"), Color(0xFF155EEF), Modifier.weight(1f))
             }
         Text(tr("© TMDealer • Product Identification Platform"), color = Color(0xFF718096),
             fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -945,7 +945,6 @@ private fun DashboardPage(
     onScan: () -> Unit,
     onHistory: () -> Unit,
     onStats: () -> Unit,
-    onWorkspace: () -> Unit = onStats,
     onSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
