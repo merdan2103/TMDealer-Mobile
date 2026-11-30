@@ -4,7 +4,10 @@ import android.content.Context
 import com.google.gson.JsonObject
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import com.google.gson.JsonParser
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -62,8 +65,6 @@ data class SaleRequest(
     val buyer_phone: String? = null
 )
 
-data class ProfileSelectRequest(val profile_id: Long? = null, val action: String? = null)
-
 data class AccountActionRequest(
     val action: String,
     val full_name: String? = null,
@@ -81,6 +82,49 @@ data class AccountActionRequest(
     val contact_person: String? = null,
     val email: String? = null
 )
+
+data class BusinessProfileDto(
+    val id: Long = 0L,
+    val profile_type: String = "",
+    val manufacturer_id: Long? = null,
+    val company_name: String = "",
+    val status: String = "",
+    val is_default: Int = 0,
+    val brand_name: String? = null,
+    val rejection_reason: String? = null
+)
+
+data class BrandDto(
+    val id: Long = 0L,
+    val company_name: String = ""
+)
+
+data class ProfilesResponse(
+    val success: Boolean = false,
+    val profiles: List<BusinessProfileDto> = emptyList(),
+    val active_profile_id: Long? = null,
+    val available_brands: List<BrandDto> = emptyList()
+)
+
+data class ProfileActionRequest(
+    val action: String,
+    val profile_id: Long? = null,
+    val profile_type: String? = null,
+    val brand_mode: String? = null,
+    val manufacturer_id: Long? = null,
+    val company_name: String? = null,
+    val registration_number: String? = null,
+    val tax_number: String? = null,
+    val country: String? = null,
+    val address: String? = null,
+    val contact_person: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val new_brand_name: String? = null,
+    val new_brand_registration_number: String? = null
+)
+
+data class ProfileSelectRequest(val profile_id: Long? = null, val action: String? = null)
 
 interface TmDealerApi {
     @POST("api/v1/auth/login")
@@ -110,29 +154,32 @@ interface TmDealerApi {
     @GET("api/v1/history")
     suspend fun history(@Query("limit") limit: Int = 20, @Query("offset") offset: Int = 0): JsonObject
 
-    @GET("api/v1/purchases")
-    suspend fun purchases(@Query("limit") limit: Int = 20, @Query("offset") offset: Int = 0): JsonObject
-
     @GET("api/v1/statistics")
     suspend fun statistics(): JsonObject
 
     @GET("api/v1/account")
     suspend fun account(): JsonObject
 
+    @POST("api/v1/account")
+    suspend fun accountAction(@Body request: AccountActionRequest): JsonObject
+
     @GET("api/v1/profiles")
-    suspend fun profiles(): JsonObject
+    suspend fun profiles(): ProfilesResponse
+
+    @POST("api/v1/profiles")
+    suspend fun profileAction(@Body request: ProfileActionRequest): JsonObject
 
     @POST("api/v1/profile/select")
     suspend fun selectProfile(@Body request: ProfileSelectRequest): JsonObject
 
-    @POST("api/v1/account")
-    suspend fun accountAction(@Body request: AccountActionRequest): JsonObject
-
-    @POST("api/v1/sell")
-    suspend fun sell(@Body request: SaleRequest): JsonObject
+    @GET("api/v1/purchases")
+    suspend fun purchases(@Query("limit") limit: Int = 20, @Query("offset") offset: Int = 0): JsonObject
 
     @POST("api/v1/purchase")
     suspend fun purchase(@Body request: PurchaseRequest): JsonObject
+
+    @POST("api/v1/sell")
+    suspend fun sell(@Body request: SaleRequest): JsonObject
 }
 
 object TokenStorage {
@@ -166,7 +213,32 @@ object ApiClient {
                     TokenStorage.get(context)?.let { header("Authorization", "Bearer $it") }
                     header("Accept", "application/json")
                 }.build()
-                chain.proceed(request)
+
+                val response = chain.proceed(request)
+                val responseBody = response.body ?: return@Interceptor response
+                val rawBody = responseBody.string()
+                if (rawBody.isBlank()) {
+                    return@Interceptor response.newBuilder()
+                        .body(rawBody.toResponseBody(responseBody.contentType()))
+                        .build()
+                }
+
+                val isJson = runCatching { JsonParser.parseString(rawBody) }.isSuccess
+                if (!isJson) {
+                    val preview = rawBody
+                        .replace(Regex("\\s+"), " ")
+                        .take(350)
+                    val contentType = response.header("Content-Type") ?: "not provided"
+                    throw IOException(
+                        "API returned invalid JSON. HTTP ${response.code}; " +
+                            "URL: ${request.url}; Content-Type: ${contentType}; " +
+                            "Response preview: ${preview}"
+                    )
+                }
+
+                response.newBuilder()
+                    .body(rawBody.toResponseBody(responseBody.contentType()))
+                    .build()
             })
             .build()
 
