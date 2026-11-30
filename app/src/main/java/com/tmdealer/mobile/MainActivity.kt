@@ -93,6 +93,8 @@ private val appTranslations = mapOf(
     "Scan QR Code" to listOf("Scan QR Code", "Сканировать QR-код", "QR kody skanirle"),
     "Verify a product" to listOf("Verify a product", "Проверить товар", "Önümi barla"),
     "Scan History" to listOf("Scan History", "История сканирований", "Skan taryhy"),
+    "My purchases" to listOf("My purchases", "Мои покупки", "Meniň satyn alan zatlarym"),
+    "Purchase date" to listOf("Purchase date", "Дата покупки", "Satyn alnan senesi"),
     "View your recent activity" to listOf("View your recent activity", "Последние действия", "Soňky hereketler"),
     "Statistics" to listOf("Statistics", "Статистика", "Statistika"),
     "Review account statistics" to listOf("Review account statistics", "Просмотр статистики аккаунта", "Hasap statistikasyny gör"),
@@ -360,7 +362,7 @@ private fun TMDealerApp() {
                 "user" -> DashboardPage(
                     user = currentUser, manufacturer = false, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
-                    onStats = { navigate("stats") }, onSettings = { navigate("account") },
+                    onPurchases = { navigate("purchases") }, onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
                 "manufacturer" -> DashboardPage(
@@ -376,6 +378,7 @@ private fun TMDealerApp() {
                 )
                 "scan" -> ScanPage(api = api, manufacturer = activeProfileType == "manufacturer" || currentUser?.role.equals("manufacturer", true), canSell = activeProfileType == "retail_seller", retailSeller = activeProfileType == "retail_seller", ordinaryUser = currentUser?.role == "user" && activeProfileType == null, onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
+                "purchases" -> DataPage(title = "My purchases", loader = { api.purchases() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
             }
@@ -944,6 +947,7 @@ private fun DashboardPage(
     onLanguageChange: (String) -> Unit,
     onScan: () -> Unit,
     onHistory: () -> Unit,
+    onPurchases: () -> Unit = onHistory,
     onStats: () -> Unit,
     onWorkspace: () -> Unit = onStats,
     onSettings: () -> Unit,
@@ -980,6 +984,7 @@ private fun DashboardPage(
         }
         DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
         DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
+        if (!manufacturer) DashboardAction(Icons.Default.History, tr("My purchases"), tr("View products you confirmed buying"), onPurchases)
         DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review account statistics"), onStats)
     }
 }
@@ -1221,6 +1226,22 @@ private fun DataPage(title: String, loader: suspend () -> JsonObject, onBack: ()
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DataMetric(tr("Not found"), stats.stringValue("not_found_scans") ?: "0", Modifier.weight(1f))
                     DataMetric(tr("Last scan"), stats.stringValue("last_scanned_at") ?: "—", Modifier.weight(1f))
+                }
+            }
+            title == "My purchases" && data != null -> {
+                val items = data!!.getAsJsonArray("items")
+                if (items == null || items.size() == 0) Text(tr("No purchases yet."), color = Color(0xFF64748B))
+                else items.forEach { element ->
+                    val item = element.asJsonObject
+                    Surface(color = Color.White, shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.stringValue("product_name") ?: item.stringValue("code_value") ?: "Purchased product", color = Navy, fontWeight = FontWeight.Bold)
+                            ProductField("Model", item.stringValue("model"))
+                            ProductField("Manufacturer", item.stringValue("manufacturer_name"))
+                            ProductField("Code", item.stringValue("code_value"))
+                            ProductField("Purchase date", item.stringValue("purchased_at"))
+                        }
+                    }
                 }
             }
             title == "Scan History" && data != null -> {
