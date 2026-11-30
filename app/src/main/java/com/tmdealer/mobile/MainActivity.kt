@@ -761,8 +761,13 @@ private fun AccountPage(
     }
 
     LaunchedEffect(Unit) {
-        try { applySnapshot(api.account()) }
-        catch (e: Exception) { error = accountReadableError(e) }
+        try {
+            applySnapshot(api.account())
+            val profilesResponse = api.profiles()
+            val profiles = profilesResponse.getAsJsonArray("profiles")
+            application = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" }
+        } catch (e: Exception) { error = accountReadableError(e) }
         finally { loading = false }
     }
 
@@ -842,56 +847,72 @@ private fun AccountPage(
                 }, modifier = Modifier.fillMaxWidth()) { Text(tr("Confirm email change")) }
             }
 
-            if (!user?.role.equals("admin", true)) {
-                AccountSection(tr("Manufacturer application")) {
+            if (user?.role.equals("user", true)) {
+                AccountSection(tr("Retail Seller application")) {
                     val appStatus = application?.stringValue("status")
-                    when {
-                        appStatus == "pending" -> Text(tr("Your application is under review."), color = Blue, fontWeight = FontWeight.SemiBold)
-                        appStatus == "approved" || user?.role.equals("manufacturer", true) ->
-                            Text(tr("Your manufacturer application has been approved."), color = Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
-                        appStatus == "rejected" -> {
+                    when (appStatus) {
+                        "pending" -> Text(tr("Your Retail Seller application is under review."), color = Blue, fontWeight = FontWeight.SemiBold)
+                        "approved" -> Text(tr("Your Retail Seller profile has been approved."), color = Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
+                        "rejected" -> {
                             Text(tr("Your application was rejected."), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             ProductField("Reason for rejection", application?.stringValue("rejection_reason"))
                         }
                     }
                     if (appStatus == null || appStatus == "rejected") {
-                        Text(tr("Company details"), color = Navy, fontWeight = FontWeight.Bold)
+                        Text(tr("Retail business details"), color = Navy, fontWeight = FontWeight.Bold)
                         OutlinedTextField(companyName, { companyName = it }, label = { Text(tr("Company name *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text(tr("Registration number *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(taxNumber, { taxNumber = it }, label = { Text(tr("Tax number (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(country, { country = it }, label = { Text(tr("Country *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(companyAddress, { companyAddress = it }, label = { Text(tr("Company address (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(contactPerson, { contactPerson = it }, label = { Text(tr("Contact person *")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(companyEmail, { companyEmail = it }, label = { Text(tr("Company email (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                        OutlinedTextField(companyPhone, { companyPhone = it }, label = { Text(tr("Company phone (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                        OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text(tr("Registration number (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(country, { country = it }, label = { Text(tr("Country")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyAddress, { companyAddress = it }, label = { Text(tr("Business address (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(contactPerson, { contactPerson = it }, label = { Text(tr("Contact person")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(companyEmail, { companyEmail = it }, label = { Text(tr("Business email (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        OutlinedTextField(companyPhone, { companyPhone = it }, label = { Text(tr("Business phone (optional)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                         Button(enabled = !busy, onClick = {
-                            when {
-                                companyName.isBlank() || registrationNumber.isBlank() || country.isBlank() || contactPerson.isBlank() ->
-                                    { message = "Fill in all required fields marked with *."; messageError = true }
-                                companyEmail.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(companyEmail).matches() ->
-                                    { message = "Enter a valid company email address."; messageError = true }
-                                else -> sendAction(AccountActionRequest(
-                                    action = "submit_manufacturer_application",
-                                    company_name = companyName.trim(), registration_number = registrationNumber.trim(),
-                                    tax_number = taxNumber.trim(), country = country.trim(), address = companyAddress.trim(),
-                                    contact_person = contactPerson.trim(), email = companyEmail.trim(), phone = companyPhone.trim()
-                                ))
+                            if (companyName.isBlank()) {
+                                message = "Enter your company or store name."
+                                messageError = true
+                            } else if (companyEmail.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(companyEmail).matches()) {
+                                message = "Enter a valid business email address."
+                                messageError = true
+                            } else {
+                                busy = true
+                                message = null
+                                scope.launch {
+                                    try {
+                                        val response = api.applyBusinessProfile(BusinessProfileRequest(
+                                            company_name = companyName.trim(),
+                                            registration_number = registrationNumber.trim().ifBlank { null },
+                                            country = country.trim().ifBlank { "Turkmenistan" },
+                                            address = companyAddress.trim().ifBlank { null },
+                                            contact_person = contactPerson.trim().ifBlank { user?.full_name },
+                                            email = companyEmail.trim().ifBlank { user?.email },
+                                            phone = companyPhone.trim().ifBlank { user?.phone }
+                                        ))
+                                        message = response.get("message")?.asString ?: "Application submitted for review."
+                                        messageError = response.get("success")?.asBoolean != true
+                                        if (!messageError) {
+                                            val profilesResponse = api.profiles()
+                                            val profiles = profilesResponse.getAsJsonArray("profiles")
+                                            application = profiles?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+                                                ?.firstOrNull { it.stringValue("profile_type") == "retail_seller" }
+                                        }
+                                    } catch (e: Exception) {
+                                        message = accountReadableError(e)
+                                        messageError = true
+                                    } finally { busy = false }
+                                }
                             }
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (appStatus == "rejected") "Update and resubmit" else "Submit application")
+                            Text(if (appStatus == "rejected") tr("Update and resubmit") else tr("Submit Retail Seller application"))
                         }
-                        Text("Fields marked * are required. Applications are reviewed by the TMDealer administrator.",
+                        Text(tr("Only Retail Seller applications are available in the mobile app. Manufacturer and Dealer applications must be submitted through the website."),
                             color = Color(0xFF64748B), fontSize = 12.sp)
                     } else {
                         application?.let { app ->
                             ProductField("Company name", app.stringValue("company_name"))
-                            ProductField("Registration number", app.stringValue("registration_number"))
-                            ProductField("Tax number", app.stringValue("tax_number"))
                             ProductField("Country", app.stringValue("country"))
-                            ProductField("Company address", app.stringValue("address"))
+                            ProductField("Business address", app.stringValue("address"))
                             ProductField("Contact person", app.stringValue("contact_person"))
-                            ProductField("Company email", app.stringValue("email"))
-                            ProductField("Company phone", app.stringValue("phone"))
                         }
                     }
                 }
