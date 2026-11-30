@@ -285,7 +285,7 @@ private fun TMDealerApp() {
                     role = role,
                     status = userJson?.get("status")?.asString
                 )
-                replacePage(if (role.equals("manufacturer", true)) "manufacturer" else "user")
+                replacePage("user")
             } catch (e: Exception) {
                 // Preserve the saved token on temporary network/server errors.
                 // Only an explicit authentication rejection should sign the user out.
@@ -318,7 +318,7 @@ private fun TMDealerApp() {
                     onLanguageChange = { changeLanguage(it) },
                     onSignIn = { navigate("login") },
                     onProfile = {
-                        navigate(if (currentUser?.role.equals("manufacturer", true)) "manufacturer" else "user")
+                        navigate("user")
                     }
                 )
                 "session_error" -> Column(
@@ -335,7 +335,7 @@ private fun TMDealerApp() {
                     api = api, onBack = { goBack() }, onRegister = { navigate("register") },
                     onSuccess = { user ->
                         currentUser = user
-                        replacePage(if (user.role.equals("manufacturer", true)) "manufacturer" else "user")
+                        replacePage("user")
                     }
                 )
                 "register" -> RegisterPage(
@@ -352,18 +352,8 @@ private fun TMDealerApp() {
                     onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
                 )
-                "manufacturer" -> DashboardPage(
-                    user = currentUser, manufacturer = true, language = appLanguage, onLanguageChange = { changeLanguage(it) },
-                    onScan = { navigate("scan") }, onHistory = { navigate("history") },
-                    onStats = { navigate("stats") }, onWorkspace = { navigate("workspace") }, onSettings = { navigate("account") },
-                    onLogout = { logout() }
-                )
                 "account" -> AccountPage(api = api, user = currentUser, language = appLanguage, onLanguageChange = { changeLanguage(it) }, onBack = { goBack() }, onLogout = { logout() }, onUserUpdated = { currentUser = it })
-                "workspace" -> ManufacturerWorkspacePage(
-                    onScan = { navigate("scan") }, onHistory = { navigate("history") },
-                    onStats = { navigate("stats") }, onBack = { goBack() }
-                )
-                "scan" -> ScanPage(api = api, manufacturer = currentUser?.role.equals("manufacturer", true), onBack = { goBack() })
+                "scan" -> ScanPage(api = api, retailSeller = false, onBack = { goBack() })
                 "history" -> DataPage(title = "Scan History", loader = { api.history() }, onBack = { goBack() })
                 "stats" -> DataPage(title = "Statistics", loader = { api.statistics() }, onBack = { goBack() })
                 else -> CenterMessage("Connecting to TMDealer…")
@@ -928,7 +918,7 @@ private fun AccountSection(title: String, content: @Composable ColumnScope.() ->
 @Composable
 private fun DashboardPage(
     user: UserDto?,
-    manufacturer: Boolean,
+    retailSeller: Boolean,
     language: String,
     onLanguageChange: (String) -> Unit,
     onScan: () -> Unit,
@@ -948,7 +938,7 @@ private fun DashboardPage(
                 IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, contentDescription = "Log out", tint = Navy) }
             }
         }
-        Text(tr(if (manufacturer) "Manufacturer Dashboard" else "Welcome to TMDealer"),
+        Text(tr("Welcome to TMDealer"),
             color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
         Text(user?.full_name ?: user?.username ?: "TMDealer account", color = Color(0xFF64748B))
         Surface(color = Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
@@ -957,16 +947,11 @@ private fun DashboardPage(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(user?.email ?: "Signed in", color = Navy, fontWeight = FontWeight.Bold)
-                    Text(tr(if (manufacturer) "Manufacturer account" else "Customer account"), color = Color(0xFF64748B), fontSize = 12.sp)
+                    Text(tr("TMDealer account"), color = Color(0xFF64748B), fontSize = 12.sp)
                 }
             }
         }
-        if (manufacturer) {
-            Text(tr("Manage your product activity and review platform statistics."), color = Color(0xFF64748B))
-            DashboardAction(Icons.Default.Factory, tr("Manufacturer workspace"), tr("Product and account tools"), onWorkspace)
-        } else {
-            Text(tr("Scan a product QR code to check its information and authenticity."), color = Color(0xFF64748B))
-        }
+        Text(tr("Scan a product QR code to check its information and authenticity."), color = Color(0xFF64748B))
         DashboardAction(Icons.Default.QrCodeScanner, tr("Scan QR Code"), tr("Verify a product"), onScan)
         DashboardAction(Icons.Default.History, tr("Scan History"), tr("View your recent activity"), onHistory)
         DashboardAction(Icons.Default.BarChart, tr("Statistics"), tr("Review account statistics"), onStats)
@@ -1095,7 +1080,7 @@ private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit
                                 Text(tr("SOLD"), color = Color(0xFFB42318), fontWeight = FontWeight.Bold)
                                 ProductField("Sold at", product.stringValue("sold_at"))
                                 ProductField("Sold by", product.stringValue("sold_by_name"))
-                            } else if (manufacturer) {
+                            } else if (retailSeller) {
                                 Button(
                                     enabled = !busy,
                                     onClick = {
