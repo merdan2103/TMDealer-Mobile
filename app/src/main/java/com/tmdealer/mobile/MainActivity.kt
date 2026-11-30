@@ -347,7 +347,7 @@ private fun TMDealerApp() {
                     onVerified = { replacePage("login") }
                 )
                 "user" -> DashboardPage(
-                    user = currentUser, manufacturer = false, language = appLanguage, onLanguageChange = { changeLanguage(it) },
+                    user = currentUser, retailSeller = false, language = appLanguage, onLanguageChange = { changeLanguage(it) },
                     onScan = { navigate("scan") }, onHistory = { navigate("history") },
                     onStats = { navigate("stats") }, onSettings = { navigate("account") },
                     onLogout = { logout() }
@@ -1002,7 +1002,7 @@ private fun DashboardAction(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 @Composable
-private fun ScanPage(api: TmDealerApi, manufacturer: Boolean, onBack: () -> Unit) {
+private fun ScanPage(api: TmDealerApi, retailSeller: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
