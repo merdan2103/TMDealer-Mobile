@@ -126,6 +126,9 @@ interface TmDealerApi {
     @POST("api/v1/sell")
     suspend fun sell(@Body request: ScanRequest): JsonObject
 
+    @POST("api/v1/purchase")
+    suspend fun confirmPurchase(@Body request: ScanRequest): JsonObject
+
     @GET("api/v1/profiles")
     suspend fun profiles(): JsonObject
 
